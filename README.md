@@ -30,7 +30,7 @@ Everything is stored as plain files in your project. There is no account, no dat
 You need [Node](https://nodejs.org) 22.15 or newer. It runs on Mac, Windows and Linux; so far it has only been tried on a Mac.
 
 ```bash
-git clone https://github.com/shermju/project-hub.git my-project
+git clone https://github.com/Mission-Ready-Strategies/project-hub.git my-project
 cd my-project
 npm install
 npm start
