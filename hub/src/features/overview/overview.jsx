@@ -11,6 +11,7 @@ import {StatusMark, runStatuses} from '@/components/status-mark'
 import {Progress} from '@/features/work/progress'
 import {useLive} from '@/hooks/use-live'
 import {duration, formatDate, plural} from '@/lib/format'
+import {cn} from '@/lib/utils'
 
 const ViewAll = ({href, children = 'View all'}) => <Button asChild variant="link" size="sm" className="h-auto px-0"><a href={href}>{children}</a></Button>
 
@@ -29,14 +30,17 @@ function LiveThumb({src}) {
 }
 
 // What waits for your eye, laid out like a contact sheet: one frame per piece, numbered.
-function ContactSheet({frames}) {
-  return <section aria-labelledby="sheet" className="mb-10 rounded-md bg-sheet p-4 text-sheet-foreground sm:p-5">
+// Up to a sheet full comes first on the page. A longer line would push the project itself
+// out of sight, so it stands below that, as one row of the newest.
+const sheetful = 12
+function ContactSheet({frames, className}) {
+  return <section aria-labelledby="sheet" className={cn('rounded-md bg-sheet p-4 text-sheet-foreground sm:p-5', className)}>
     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h2 id="sheet" className="text-base font-semibold">Ready for you</h2>
       <p className="text-sm text-sheet-muted">{frames.length ? plural(frames.length, 'piece') + ' to look at' : 'Nothing is waiting for review'}</p>
     </div>
     {frames.length > 0 && <ol className="grid grid-cols-2 gap-x-4 gap-y-5 @lg:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-6">
-      {frames.slice(0, 12).map((f, i) => <li key={f.id} className="min-w-0">
+      {frames.slice(0, frames.length > sheetful ? 6 : sheetful).map((f, i) => <li key={f.id} className="min-w-0">
         <a href={f.url} className="group block rounded-md outline-offset-4">
           <span className="grid aspect-4/3 place-items-center overflow-hidden rounded-md bg-stage">
             {f.picture ? <img src={f.picture} alt="" className="size-full object-cover"/> : f.live ? <LiveThumb src={f.live}/> : <f.icon className="size-6 text-muted-foreground" aria-hidden/>}
@@ -48,7 +52,7 @@ function ContactSheet({frames}) {
         </a>
       </li>)}
     </ol>}
-    {frames.length > 12 && <p className="mt-4 text-sm"><a href="/assets?status=Ready+for+review" className="font-medium">See all {frames.length}</a></p>}
+    {frames.length > sheetful && <p className="mt-4 text-sm"><a href="/assets?status=Ready+for+review" className="font-medium">See all {frames.length}</a></p>}
   </section>
 }
 
@@ -99,7 +103,7 @@ export function Overview() {
     <TopBar crumbs={[['Work'], ['Overview']]}/>
     <PageBody>
       <PageHeader title={title} description={words && words.charAt(0).toUpperCase() + words.slice(1)}><Button disabled={!data} onClick={() => edit('items')}><Plus/>New item</Button></PageHeader>
-      <ContactSheet frames={frames}/>
+      {frames.length <= sheetful && <ContactSheet frames={frames} className="mb-10"/>}
       <div className="grid gap-x-12 gap-y-10 @4xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]">
         <div className="space-y-10">
           {goals.map(g => <Goal key={g.id} title={g.title} goal={g} milestones={items.filter(i => i.parent === g.id)} {...{items, edit}}/>)}
@@ -133,6 +137,7 @@ export function Overview() {
           </section>
         </div>
       </div>
+      {frames.length > sheetful && <ContactSheet frames={frames} className="mt-10"/>}
     </PageBody>
   </>
 }
