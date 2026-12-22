@@ -1,0 +1,17 @@
+{
+  "name": "Project Hub",
+  "tagline": "Sample workshop game",
+  "port": 4330,
+  "reviewer": "Owner",
+  "lead": "Claude",
+  "auditFirst": false,
+  "allowedHosts": [],
+  "agents": {
+    "limit": 3,
+    "chatgpt": {"command": "codex", "model": "", "effort": "high", "access": "workspace-write"},
+    "claude": {"command": "claude", "model": "opus", "effort": "high", "access": "acceptEdits",
+      "allow": ["Bash(node tools/hub.mjs *)", "Bash(node tools/blender.mjs *)"]}
+  },
+  "blender": {"path": "", "limit": 2, "bigLimit": 1, "minFreeMemory": 30, "lineFolder": ""},
+  "budgets": {"Props": 8000}
+}

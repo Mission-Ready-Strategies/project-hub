@@ -1,0 +1,14 @@
+{
+  "overview": "A sample project, a small repair-shop game, so every page has something on it. Run npm run setup to name your own project and clear it.",
+  "items": [
+    {"id": "goal-loop", "title": "A player can finish a repair in five minutes", "kind": "Goal", "status": "In progress", "parent": "", "area": "Gameplay", "due": "", "owner": "", "notes": "From the customer at the counter to the money in the till, without help.", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "ms-first", "title": "First playable repair", "kind": "Milestone", "status": "In progress", "parent": "goal-loop", "area": "Gameplay", "due": "", "owner": "", "notes": "One customer, one lamp, one payout.", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "ms-shop", "title": "The shop grows", "kind": "Milestone", "status": "Queued", "parent": "goal-loop", "area": "Progression", "due": "", "owner": "", "notes": "", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "t-toolbox", "title": "Model the toolbox", "kind": "Task", "status": "Done", "parent": "ms-first", "area": "Assets", "due": "", "owner": "Claude", "notes": "Closed and open, under 8,000 triangles.", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "t-lamp", "title": "Model the desk lamp in four parts", "kind": "Task", "status": "In progress", "parent": "ms-first", "area": "Assets", "due": "", "owner": "ChatGPT", "notes": "Base, switch, arm and shade come apart in the order a player takes them off.", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "t-board", "title": "Job board screen", "kind": "Task", "status": "In progress", "parent": "ms-first", "area": "Interface", "due": "", "owner": "Claude", "notes": "", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "i-steps", "title": "The step list covers the workbench on small phones", "kind": "Issue", "status": "Blocked", "parent": "ms-first", "area": "Interface", "due": "", "owner": "", "notes": "Blocked on where the action button moves to.", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "p-first", "title": "Five people repair a lamp without help", "kind": "Playtest", "status": "Queued", "parent": "ms-first", "area": "Gameplay", "due": "", "owner": "", "notes": "", "updatedAt": "2026-01-05T12:00:00.000Z"},
+    {"id": "t-upgrades", "title": "Six shop upgrades with prices", "kind": "Task", "status": "Queued", "parent": "ms-shop", "area": "Progression", "due": "", "owner": "", "notes": "", "updatedAt": "2026-01-05T12:00:00.000Z"}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "files": {
+    "assets/toolbox/asset.json": "8f917f7875a7b940",
+    "assets/toolbox/build.py": "42b3bed1fda0e9f9",
+    "assets/toolbox/preview.png": "f66522629bcb2d33",
+    "assets/toolbox/toolbox-closed.glb": "be3625fb5409b9ae",
+    "assets/toolbox/toolbox-open.glb": "b30f898eb35ce886",
+    "Design/ui/index.html": "2c18320fae87cb30",
+    "Design/ui/kit.css": "f23db421b5b3a554",
+    "Design/ui/kit.js": "a6c8429d0109a184",
+    "Design/ui/settings.json": "6a7cba0c7216b80a",
+    "Design/ui/workbench.jpg": "c70d029d3e3e339d",
+    "Planning/mockups/job-board.html": "a0385dcae5fa6fa3",
+    "Planning/Documents/game-design.md": "ac54b1b4fce69ee0",
+    "Planning/briefs/001-desk-lamp.md": "c45c27d0cdca3e98",
+    "Planning/briefs/002-job-board-empty.md": "b2f011f95f239ab3"
+  },
+  "items": {
+    "goal-loop": "9392190f161b51fc",
+    "ms-first": "3d08adc6c4547b18",
+    "ms-shop": "d41e579b117873dc",
+    "t-toolbox": "e357d2ff143d0218",
+    "t-lamp": "d9be1611cffb548c",
+    "t-board": "de6b2b2df3ea6a4f",
+    "i-steps": "19a27cddf7d66ce6",
+    "p-first": "c17261b9f5bd1a09",
+    "t-upgrades": "de1b85be7b74988b"
+  },
+  "overview": "5b413df8e6010534",
+  "tagline": "Sample workshop game",
+  "notes": [
+    "817162ac6a08d57d",
+    "0aecd45420fe7f43"
+  ]
+}

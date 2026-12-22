@@ -1,0 +1,10 @@
+{
+  "own-tab-strip": {"good":"<Segmented label='Views'/>","bad":"<Button className='border-b-2'/>"},
+  "aria-pressed": {"good":"<ToggleButton pressed={on}/>","bad":"<Button aria-pressed={on}/>"},
+  "raw-button": {"good":"<Button/>","bad":"<button/>"},
+  "raw-tablist": {"good":"<Tabs/>","bad":"<div role={'tab'}/>"},
+  "direct-primitive": {"good":"import {Menu} from '@/components/controls'","bad":"import {Select}\n from \"@/components/ui/select\""},
+  "hex-color": {"good":"<div className='bg-stage'/>","bad":"<div style={{color:'#123456'}}/>"},
+  "arbitrary-size": {"good":"<div className='text-xs h-8'/>","bad":"<div className='text-[13px]'/>"},
+  "own-radius": {"good":"<div className='rounded-md'/>","bad":"<div className='rounded-lg'/>"}
+}

@@ -1,0 +1,34 @@
+{
+  "devices": {
+    "phone": {"label": "Phone, sideways", "width": 844, "height": 390, "frame": "phone"},
+    "small": {"label": "Small phone, sideways", "width": 667, "height": 375, "frame": "phone"},
+    "tablet": {"label": "Tablet", "width": 1080, "height": 810, "frame": "tablet"},
+    "desktop": {"label": "Desktop", "width": 1440, "height": 810, "frame": "desktop"}
+  },
+  "screens": [
+    {"id": "floor", "label": "Shop floor", "group": "Playing"},
+    {"id": "done", "label": "Job done", "group": "Playing"},
+    {"id": "jobs", "label": "Job board", "group": "Menus"},
+    {"id": "upgrades", "label": "Upgrades", "group": "Menus"}
+  ],
+  "controls": [
+    {"id": "cash", "label": "Cash", "type": "number", "min": 0, "max": 9999999, "step": 10},
+    {"id": "waiting", "label": "Jobs waiting", "type": "slider", "min": 0, "max": 6},
+    {"id": "step", "label": "Steps finished", "type": "slider", "min": 0, "max": 4},
+    {"id": "tip", "label": "Tip", "type": "choice", "options": [["none", "None"], ["small", "Small"], ["big", "Big"]]},
+    {"id": "customer", "label": "Customer", "type": "text", "max": 28},
+    {"id": "late", "label": "The job is late", "type": "switch"}
+  ],
+  "events": [
+    {"id": "arrive", "label": "Customer arrives"},
+    {"id": "short", "label": "Not enough cash"}
+  ],
+  "backgrounds": [
+    {"id": "workbench", "label": "Workbench", "image": "workbench.jpg", "credit": "Rendered in Blender from assets/toolbox/build.py"},
+    {"id": "plain", "label": "Plain gray", "color": "#7b858c"}
+  ],
+  "defaults": {
+    "device": "phone", "screen": "floor", "background": "workbench",
+    "cash": 1240, "waiting": 3, "step": 1, "tip": "small", "customer": "Rosa Delgado", "late": false
+  }
+}

@@ -1,0 +1,151 @@
+# Project Hub
+
+A local web page for running a project with AI agents. See what ChatGPT and Claude are working on, keep Blender builds in line, mark up models and screens right where something is wrong, and hand those notes back to an agent.
+
+![The overview, with three pieces ready to look at](docs/overview.jpg)
+
+Everything is stored as plain files in your project. There is no account, no database and no cloud service.
+
+## What it does
+
+| Page | What it is for |
+| --- | --- |
+| **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See what each one is doing, its log, its report, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up too. |
+| **Blender builds** | Every build takes its turn, so ten agents never fill your memory at once. Limits for normal builds and large scenes, pause, reorder and stop. |
+| **Asset review** | Turn 3D models around, look at each part, its triangles and its size, and compare with the version you sent back. Pictures, sound and video work too. |
+| **UI playground** | Your real interface on every device you list, with its numbers, states and events under your control. |
+| **Mockups** | HTML pages and pictures on a phone or a desktop. |
+| **Feedback** | Draw on any of these and write what should change. The note keeps the camera, the part, the screen and a picture of your marks. |
+| **Rules** | The short list every agent reads before it starts. Notes that keep coming back become rules. |
+| **Tracker** | Goals, milestones, tasks, issues and playtests, with documents beside them. |
+
+![Marking up a model](docs/markup.jpg)
+
+![The UI playground](docs/playground.jpg)
+
+![Agents at work](docs/agents.jpg)
+
+## Start
+
+You need [Node](https://nodejs.org) 22.15 or newer. It runs on Mac, Windows and Linux; so far it has only been tried on a Mac.
+
+```bash
+git clone https://github.com/shermju/project-hub.git my-project
+cd my-project
+npm install
+npm start
+```
+
+Open <http://localhost:4330>. The sample is a small repair-shop game, so every page has something on it. When you have looked around, make it yours:
+
+```bash
+npm run setup
+```
+
+It asks for a name and clears the sample. Anything you made or changed stays. `npm run doctor` says what this computer still needs.
+
+The agents and Blender are optional:
+
+- **ChatGPT:** install [Codex](https://developers.openai.com/codex/cli) and run `codex login`.
+- **Claude:** install [Claude Code](https://code.claude.com/docs) and run `claude` once in this folder.
+- **Blender:** install it from [blender.org](https://www.blender.org). The hub finds it by itself, or set `blender.path`.
+
+### Add it to a project you already have
+
+```bash
+npm run setup -- --into ../my-game
+```
+
+This copies the hub in without changing a file that is already there, except for adding a few lines to `.gitignore`. It tells you which lines to add to your own `AGENTS.md` and `CLAUDE.md`.
+
+## How a piece of work goes round
+
+1. You write a brief, or press **Brief an agent** on something with open notes. The brief is filled in from the notes.
+2. The agent reads the rules and the notes, does the work and reports back.
+3. The new version shows up under **Ready for you**.
+4. You approve it, or draw on it and send it back. The **version before** button shows what changed.
+
+The queue starts paused. Nothing runs until you turn it on.
+
+## Where things are
+
+| Folder | What goes in it |
+| --- | --- |
+| `assets/<name>/` | The files of one asset and an `asset.json` that names them |
+| `Design/ui/` | Your interface for the playground. [Its README](Design/ui/README.md) says what the page needs. |
+| `Planning/briefs/` | One Markdown file for each brief |
+| `Planning/rules.md` | The project rules |
+| `Planning/reviews.json` | Notes and approvals, and `Planning/feedback/` the same notes for agents to read |
+| `Planning/mockups/` | HTML pages and pictures |
+| `Planning/Documents/` | Markdown documents |
+| `Planning/project.json` | The tracker |
+| `hub.config.json` | Name, port, agents, Blender and triangle budgets |
+| `.hub/` | Logs and queue state for this computer. Not committed. |
+
+An `asset.json` looks like this. Models are `.glb` or `.gltf`; pictures, sound and video work as well.
+
+```json
+{
+  "id": "toolbox",
+  "name": "Toolbox",
+  "category": "Props",
+  "description": "What it is and what it is for.",
+  "files": [
+    {"label": "Closed", "file": "toolbox-closed.glb"},
+    {"label": "Open", "file": "toolbox-open.glb"}
+  ],
+  "preview": "preview.png"
+}
+```
+
+## For agents
+
+`AGENTS.md` tells every agent how to work here, and `CLAUDE.md` points at it. Agents and scripts use the same commands you can:
+
+```bash
+node tools/hub.mjs status
+```
+
+```bash
+node tools/hub.mjs brief add "Model the lamp" --agent chatgpt --file brief.md
+```
+
+```bash
+node tools/blender.mjs --name "Lamp" -- -b -P assets/lamp/build.py
+```
+
+Run `node tools/hub.mjs` alone for the full list. In Blender's place, `tools/blender.mjs` takes the same arguments, waits its turn and renders on your graphics card.
+
+## Settings
+
+These are in `hub.config.json`. Only the port needs a restart.
+
+| Setting | What it does |
+| --- | --- |
+| `reviewer`, `lead` | The names on your notes and on your lead agent's |
+| `auditFirst` | On: finished work goes to your lead agent before it reaches you |
+| `agents.limit` | How many agents run at once |
+| `agents.chatgpt`, `agents.claude` | Command, model, effort and access. An empty model uses the tool's own default. |
+| `agents.claude.allow` | Commands Claude may run without asking |
+| `blender` | Path, builds at once, and how much memory has to be free |
+| `blender.lineFolder` | Point several projects at one folder, such as `~/.blender-line`, and they share one line |
+| `budgets` | Most triangles for each asset category |
+| `allowedHosts` | Extra addresses the hub answers to |
+
+## Before you turn agents on
+
+The hub listens on your computer only, and other websites cannot read from it or change anything in it. Still, know what you are running:
+
+- **Agents change files here.** ChatGPT runs with `workspace-write` and Claude with `acceptEdits`. Both can edit anything in this folder, including the hub itself. Use git, and read a brief before you queue it.
+- **A Blender build is a Python script.** Claude may run builds without asking, so in effect it can run any Python with your access to the computer. Take `tools/blender.mjs` out of `agents.claude.allow` and `.claude/settings.json` to stop that.
+- **ChatGPT's builds wait for you on a Mac.** Blender cannot start inside Codex's sandbox. The first build asks, on the Blender page, whether the hub may run them outside it. It is off until you allow it. Treat it as a reminder and not a wall: the switch is a file in `.hub/`, which an agent working in this folder could change.
+- **Mockups and your UI kit are code.** They run on the hub's own page, so only put in files you trust.
+- **From your phone.** The hub has no password. If you share it over a private network such as Tailscale, use `tailscale serve`, add the address to `allowedHosts`, and remember that anyone on that network can then start agents.
+
+## Changing the hub
+
+`npm run check` checks the controls, types and build. The pages are React in `hub/src`, and the server is plain Node in `hub/server`. Both restart by themselves when you change them.
+
+## License
+
+[MIT](LICENSE). Other people's work in here is listed in [THIRD-PARTY.md](THIRD-PARTY.md).

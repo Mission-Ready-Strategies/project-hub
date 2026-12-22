@@ -1,0 +1,69 @@
+import {useEffect, useState} from 'react'
+import {CircleAlert} from 'lucide-react'
+import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar'
+import {Spinner} from '@/components/ui/spinner'
+import {TooltipProvider} from '@/components/ui/tooltip'
+import {Toaster} from '@/components/ui/sonner'
+import {AppSidebar} from './app-sidebar'
+import {ProjectProvider} from './project'
+import {ReviewProvider, useReview} from './review'
+import {currentRoute, stagePages} from './routes'
+import {SearchContext} from './top-bar'
+import {CommandSearch} from '@/features/search/command-search'
+import {Overview} from '@/features/overview/overview'
+import {WorkPage} from '@/features/work/work-page'
+import {Documents} from '@/features/documents/documents'
+import {AssetReview} from '@/features/assets/asset-review'
+import {Mockups} from '@/features/mockups/mockups'
+import {Playground} from '@/features/playground/playground'
+import {Agents} from '@/features/agents/agents'
+import {Builds} from '@/features/agents/builds'
+import {Feedback} from '@/features/feedback/feedback'
+import {Rules} from '@/features/rules/rules'
+
+const screens = {
+  '': Overview, agents: Agents, builds: Builds, tracker: WorkPage, milestones: WorkPage, goals: WorkPage,
+  assets: AssetReview, playground: Playground, mockups: Mockups, feedback: Feedback, rules: Rules, documents: Documents,
+}
+
+function Hub() {
+  const [route] = useState(currentRoute)
+  const [search, setSearch] = useState(false)
+  const {name, offline} = useReview()
+  const Screen = screens[route.page]
+  useEffect(() => {
+    // Pages that open one item name it themselves.
+    if (!route.slug && route.page !== 'assets') document.title = route.title + ' | ' + name
+  }, [name])
+  useEffect(() => {
+    const key = e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearch(open => !open)
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+  return <ProjectProvider>
+    <SidebarProvider defaultOpen={!stagePages.has(route.page)} className="h-dvh min-h-0">
+      <AppSidebar page={route.page} onSearch={() => setSearch(true)}/>
+      <SidebarInset className="hub-main min-h-0 min-w-0 overflow-hidden">
+        {offline && <p role="alert" className="flex items-center gap-2 border-b bg-muted px-4 py-2 text-sm"><CircleAlert className="size-4 shrink-0 text-destructive"/>{offline} This page shows what it last read.</p>}
+        <SearchContext.Provider value={() => setSearch(true)}>
+          <Screen route={route}/>
+        </SearchContext.Provider>
+      </SidebarInset>
+    </SidebarProvider>
+    <CommandSearch open={search} onOpenChange={setSearch}/>
+  </ProjectProvider>
+}
+
+export function App() {
+  return <TooltipProvider delayDuration={400}>
+    <ReviewProvider fallback={error => <main className="grid h-dvh place-items-center p-6 text-center">
+      {error ? <div><h1 className="text-2xl font-semibold">The hub could not load</h1><p className="mt-2 text-muted-foreground">{error}</p></div> : <Spinner className="size-6"/>}
+    </main>}><Hub/></ReviewProvider>
+    <Toaster position="bottom-center"/>
+  </TooltipProvider>
+}

@@ -1,0 +1,42 @@
+{
+  "name": "project-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local hub for running a project with AI agents: agent queue, Blender line, asset review with markup, UI playground and project rules.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "start": "node hub/start.mjs",
+    "setup": "node tools/setup.mjs",
+    "doctor": "node tools/doctor.mjs",
+    "build": "node hub/scripts/build.mjs",
+    "check": "node hub/scripts/check-controls.mjs && tsc -p hub && node hub/scripts/build.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "date-fns": "^4.4.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.92.0",
+    "modern-screenshot": "^4.7.0",
+    "radix-ui": "^1.8.4",
+    "react": "^19.3.1",
+    "react-day-picker": "^10.0.3",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.187.0",
+    "tw-animate-css": "^1.5.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

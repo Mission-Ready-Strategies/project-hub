@@ -1,0 +1,46 @@
+// hub.config.json, read fresh when it changes so edits need no restart.
+// Only the port waits for the next start.
+import fs from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+export const root = fs.realpathSync(fileURLToPath(new URL('../../', import.meta.url))).replace(/[\\/]$/, '')
+export const local = path.join(root, '.hub') // this computer only, never committed
+
+const defaults = {
+  name: 'Project Hub', tagline: '', port: 4330, reviewer: 'Owner', lead: 'Claude', auditFirst: false, allowedHosts: [],
+  agents: {
+    limit: 3,
+    chatgpt: {command: 'codex', model: '', effort: 'high', access: 'workspace-write'},
+    claude: {command: 'claude', model: 'opus', effort: 'high', access: 'acceptEdits', allow: ['Bash(node tools/hub.mjs *)', 'Bash(node tools/blender.mjs *)']},
+  },
+  blender: {path: '', limit: 2, bigLimit: 1, minFreeMemory: 30, lineFolder: ''},
+  budgets: {},
+}
+
+const plain = value => value && typeof value === 'object' && !Array.isArray(value)
+function merge(base, over) {
+  const out = {...base}
+  for (const [key, value] of Object.entries(over || {})) out[key] = plain(value) && plain(base[key]) ? merge(base[key], value) : value
+  return out
+}
+
+const file = path.join(root, 'hub.config.json')
+let seen, current = defaults
+export function config() {
+  const stamp = fs.statSync(file, {throwIfNoEntry: false})?.mtimeMs
+  if (stamp === seen) return current
+  seen = stamp
+  try {
+    current = merge(defaults, stamp ? JSON.parse(fs.readFileSync(file, 'utf8')) : {})
+  } catch (e) {
+    console.error('hub.config.json could not be read, so the last good settings stay in use:', e.message)
+  }
+  return current
+}
+
+export function lineFolder() {
+  const chosen = config().blender.lineFolder
+  if (!chosen) return path.join(local, 'blender')
+  return path.resolve(root, chosen.replace(/^~(?=[\\/])/, process.env.HOME || process.env.USERPROFILE || '~'))
+}

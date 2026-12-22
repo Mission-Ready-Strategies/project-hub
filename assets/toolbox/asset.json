@@ -1,0 +1,12 @@
+{
+  "id": "toolbox",
+  "name": "Toolbox",
+  "category": "Props",
+  "description": "The red box the player carries to every job. It opens at the hinge, and the tray lifts out.",
+  "files": [
+    {"label": "Closed", "file": "toolbox-closed.glb"},
+    {"label": "Open", "file": "toolbox-open.glb"}
+  ],
+  "preview": "preview.png",
+  "references": []
+}

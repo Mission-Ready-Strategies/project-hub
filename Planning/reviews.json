@@ -1,0 +1,154 @@
+{
+  "toolbox": {
+    "notes": [
+      {
+        "number": 1,
+        "text": "The latches stop short of the hasps. Raise both so the levers hook over them.",
+        "state": "Fixed",
+        "by": "Owner",
+        "at": "2026-12-22T02:59:09.200Z",
+        "file": "Closed",
+        "view": {
+          "position": [
+            0.8928887113662107,
+            0.7216273786699279,
+            1.1160108875149914
+          ],
+          "target": [
+            0,
+            0.14124971628189087,
+            -0.00010000169277191165
+          ]
+        },
+        "pin": {
+          "point": [
+            -0.0883,
+            0.1018,
+            0.105
+          ],
+          "part": "Body"
+        },
+        "marks": [
+          {
+            "tool": "pin",
+            "points": [
+              [
+                -0.1393,
+                0.0483
+              ]
+            ],
+            "on": "part Body"
+          },
+          {
+            "tool": "box",
+            "points": [
+              [
+                0.0034,
+                0.0063
+              ],
+              [
+                0.0872,
+                0.1188
+              ]
+            ],
+            "on": "part Latches"
+          }
+        ],
+        "shot": "Planning/feedback/shots/toolbox-1.jpg",
+        "editedAt": "2026-12-22T03:00:15.132Z",
+        "fixed": {
+          "by": "Claude",
+          "at": "2026-12-22T03:04:15.181Z",
+          "why": "Raised both latch levers and gave each a lip that hooks over the top of its hasp plate. In the Open file the levers now swing forward, unlatched."
+        }
+      }
+    ],
+    "digest": "ca565b0918e629e7a8ce20c7",
+    "status": "Ready for review",
+    "revision": 9,
+    "updatedAt": "2026-12-22T03:04:15.181Z",
+    "history": [
+      {
+        "at": "2026-12-22T03:02:27.759Z",
+        "action": "new file",
+        "status": "Ready for review"
+      },
+      {
+        "at": "2026-12-22T03:03:33.597Z",
+        "action": "new file",
+        "status": "Ready for review"
+      }
+    ],
+    "lastNote": 1
+  },
+  "mockup/job-board.html": {
+    "notes": [],
+    "digest": "48bc69aa3b2222fd7c27c6a9",
+    "status": "Ready for review",
+    "revision": 1,
+    "updatedAt": "2026-12-22T02:58:33.446Z",
+    "history": [
+      {
+        "at": "2026-12-22T02:58:33.446Z",
+        "action": "added",
+        "status": "Ready for review"
+      }
+    ]
+  },
+  "ui-playground": {
+    "notes": [
+      {
+        "number": 1,
+        "text": "This button covers the corner of the toolbox. Move it down and to the right, clear of the box.",
+        "state": "Open",
+        "by": "Owner",
+        "at": "2026-12-22T03:07:15.263Z",
+        "screen": {
+          "label": "Shop floor",
+          "device": "Phone, sideways",
+          "state": {
+            "device": "phone",
+            "screen": "floor",
+            "background": "workbench",
+            "cash": 1240,
+            "waiting": 3,
+            "step": 1,
+            "tip": "small",
+            "customer": "Rosa Delgado",
+            "late": false
+          }
+        },
+        "marks": [
+          {
+            "tool": "pin",
+            "points": [
+              [
+                0.8697,
+                0.914
+              ]
+            ],
+            "on": "button.act \"Open toolbox\""
+          }
+        ],
+        "shot": "Planning/feedback/shots/ui-playground-1.jpg"
+      }
+    ],
+    "digest": "db18b2bc9370bccc1974fbdd",
+    "status": "Queued",
+    "revision": 4,
+    "updatedAt": "2026-12-22T03:07:15.264Z",
+    "history": [
+      {
+        "at": "2026-12-22T03:06:35.482Z",
+        "action": "new file",
+        "status": "Ready for review"
+      },
+      {
+        "at": "2026-12-22T03:07:15.264Z",
+        "action": "sent back",
+        "status": "Queued"
+      }
+    ],
+    "lastNote": 1
+  }
+}

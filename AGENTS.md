@@ -1,0 +1,37 @@
+# Working in this project
+
+This project runs on a hub: a local web page the owner uses to watch agents, review work and leave notes. You work in the same files the hub reads. Start it with `npm start`.
+
+## Before you start
+
+1. Read `Planning/rules.md`. Every rule in it is a mistake that was caught once already.
+2. Read the open notes in `Planning/feedback/notes.md` for whatever you are about to change. Open the picture named with a note; it shows the marks.
+3. Look at what is already there. Reuse it before you add something new.
+
+## While you work
+
+- **Mark what you take.** `node tools/hub.mjs asset start <id>` shows the owner it is being worked on. Briefs that name an asset do this by themselves.
+- **Run Blender through the line.** Use `node tools/blender.mjs --name "What it is" -- <what you would give Blender>`. Add `--big` for a large scene. Never start Blender directly: builds take turns so the computer does not run out of memory. Inside Codex's sandbox on a Mac, the same command hands the build to the hub and waits; the owner allows that once on the Blender page.
+- **Other agents are working too.** Touch only the files your work needs. Do not undo changes you did not make. Leave `hub/` and `tools/` alone unless that is the job.
+- **Assets** live in their own folder under `assets/`, with an `asset.json` that names them. The hub picks up new and changed files by itself.
+- **Screens** live in `Design/ui`, and early ideas in `Planning/mockups`.
+
+## Before you say it is done
+
+1. Look at the result yourself, on the device or from the side the player sees.
+2. Go through every note and rule that applies, one by one.
+3. Mark each note you fixed: `node tools/hub.mjs note fix <asset> <number> --why "What changed"`.
+4. Delete your scratch files.
+5. Report in plain words: what you built or changed, which rules applied and how you met them, and what is not right yet.
+
+The owner approves work in the hub. Never approve it for them, and never mark a note fixed that you have not checked.
+
+## If you lead other agents
+
+- Give each piece of work a brief: what to build, which files, and what done looks like. `node tools/hub.mjs brief add "Title" --agent chatgpt --file brief.md`.
+- Put briefs that touch the same files in the same `--lane`, so they run one after another.
+- Check finished work against its brief, the notes and the rules before the owner sees it. When `auditFirst` is on, pass it with `node tools/hub.mjs asset ready <id>`; otherwise send it back with a note.
+- When a note says something a rule should have caught, sharpen that rule. When the same kind of note comes up twice, add one: `node tools/hub.mjs rule add "Title" --body "What to do and how to check it" --from "Toolbox, note 3"`.
+- Keep the tracker true: `node tools/hub.mjs item update <id> --status done`.
+
+`node tools/hub.mjs` lists everything it can do.

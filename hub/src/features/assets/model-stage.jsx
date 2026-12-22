@@ -1,0 +1,136 @@
+import {useEffect, useImperativeHandle, useRef, useState} from 'react'
+import {Eye, EyeOff, Grid3x3, History, ListTree, Pause, PencilRuler, Play, Rotate3d, Triangle, View} from 'lucide-react'
+import {Button} from '@/components/ui/button'
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
+import {Spinner} from '@/components/ui/spinner'
+import {Count, Menu, NoteFlag, Tool, ViewerToolbar} from '@/components/controls'
+import {MarkLayer, anchor, spaces, withMarks} from '@/features/review/marks'
+import {MarkupBar} from '@/features/review/markup'
+import {createModelViewer, viewNames} from './model-viewer'
+
+const typing = e => e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('[role=dialog],[role=alertdialog],[role=menu]')
+
+function Parts({parts, hidden, setHidden, viewer}) {
+  const toggle = id => { const next = new Set(hidden); if (!next.delete(id)) next.add(id); setHidden(next) }
+  const only = id => setHidden(hidden.size === parts.length - 1 && !hidden.has(id) ? new Set() : new Set(parts.filter(p => p.id !== id).map(p => p.id)))
+  return <section aria-label="Parts" className="absolute top-2 left-2 z-10 flex max-h-3/5 w-64 max-w-[calc(100%-1rem)] flex-col rounded-md border bg-background shadow-md">
+    <div className="flex items-center justify-between gap-2 border-b py-1 pr-1 pl-3">
+      <h2 className="text-sm font-semibold">Parts <Count>{parts.length}</Count></h2>
+      <Button size="sm" variant="ghost" disabled={!hidden.size} onClick={() => setHidden(new Set())}>Show all</Button>
+    </div>
+    <ul className="min-h-0 overflow-y-auto p-1">
+      {parts.map(p => <li key={p.id} className="flex items-center gap-1" onPointerEnter={() => viewer.current.highlight(p.id)} onPointerLeave={() => viewer.current.highlight(null)}>
+        <Tool label={(hidden.has(p.id) ? 'Show ' : 'Hide ') + p.name} icon={hidden.has(p.id) ? EyeOff : Eye} onClick={() => toggle(p.id)}/>
+        <Button variant="ghost" size="sm" title="Show only this part" className="min-w-0 flex-1 justify-between gap-2 px-1.5 font-normal max-sm:h-11" onClick={() => only(p.id)}>
+          <span className="truncate">{p.name}</span><Count>{p.triangles.toLocaleString('en-US')}</Count></Button>
+      </li>)}
+    </ul>
+  </section>
+}
+
+// The 3D stage. `ref` gives the review panel what it needs: capture and show.
+export function ModelStage({ref, file, before, notes, shown, onShow, markup, onInfo, name}) {
+  const box = useRef(), viewer = useRef(), flags = useRef(new Map())
+  const [state, setState] = useState({loading: true}), [turned, setTurned] = useState(false)
+  const [panel, setPanel] = useState(false), [hidden, setHidden] = useState(() => new Set())
+  const [wire, setWire] = useState(false), [grid, setGrid] = useState(false), [cell, setCell] = useState(null)
+  const [old, setOld] = useState(false), [clip, setClip] = useState('0'), [playing, setPlaying] = useState(false)
+  const url = old && before ? before : file.url, info = state.info
+  const anchored = notes.filter(n => n.pin && n.state === 'Open' || n.pin && n.number === shown?.number)
+
+  useEffect(() => {
+    const v = createModelViewer(box.current)
+    viewer.current = v
+    v.listeners.turned = () => setTurned(true)
+    v.listeners.draw = project => {
+      for (const [element, point] of flags.current) {
+        const p = project(point)
+        element.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`
+        element.style.visibility = p.off ? 'hidden' : 'visible'
+        element.dataset.behind = p.hidden
+      }
+    }
+    return () => { v.dispose(); viewer.current = null }
+  }, [])
+  useEffect(() => {
+    setState(s => ({...s, loading: true, error: null}))
+    setHidden(new Set())
+    setPlaying(false)
+    viewer.current.load(url, {keepView: !!state.info})
+      .then(next => {
+        if (!next) return
+        setState({info: next})
+        setClip('0')
+        if (!old) onInfo(next)
+        if (grid) setCell(viewer.current.setGrid(true))
+      })
+      .catch(e => setState({error: /DRACO/i.test(e.message) ? 'This model is Draco compressed, which the hub does not read. Export it without compression, or with meshopt.' : 'This model could not be read. ' + e.message}))
+  }, [url])
+  useEffect(() => { if (info) viewer.current.setHidden(hidden) }, [hidden, info])
+  useEffect(() => { viewer.current.setWireframe(wire) }, [wire])
+  useEffect(() => { setCell(viewer.current.setGrid(grid)) }, [grid])
+  useEffect(() => { if (info?.clips.length) viewer.current.play(Number(clip), playing) }, [clip, playing, info])
+  useEffect(() => { viewer.current.hold(markup.on); if (markup.on) { setPlaying(false); setOld(false); onShow(null) } }, [markup.on])
+  // Going to a note takes the view its writer had.
+  useEffect(() => {
+    if (!shown) return
+    setTurned(false)
+    if (shown.view) viewer.current.setView(shown.view)
+  }, [shown])
+  useEffect(() => {
+    const key = e => {
+      if (typing(e)) return
+      const k = e.key.toLowerCase()
+      if (k === 'm' && !markup.on && info) markup.begin()
+      else if (k === 'escape' && markup.on) markup.end()
+      else if (k === 'b' && before && !markup.on) setOld(v => !v)
+      else if (k === 'p') setPanel(v => !v)
+      else if (k === 'w') setWire(v => !v)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+
+  useImperativeHandle(ref, () => ({
+    capture() {
+      const v = viewer.current, {marks} = markup, canvas = v.canvas()
+      const hits = marks.map(m => v.pick(anchor(m)))
+      const pin = hits.find(Boolean)
+      return {
+        view: v.getView(), pin: pin || undefined,
+        marks: marks.map((m, i) => ({...m, on: hits[i]?.part ? 'part ' + hits[i].part : undefined})),
+        shot: withMarks(canvas, canvas.width, canvas.height, marks, spaces.view, getComputedStyle(box.current.parentElement).backgroundColor),
+      }
+    },
+  }))
+
+  const marks = markup.on ? markup.marks : shown?.marks && !turned ? shown.marks : []
+  return <div className="relative min-h-0 flex-1 overflow-hidden bg-stage">
+    <div ref={box} className="model-stage absolute inset-0" aria-label={'3D view of ' + name} role="img"/>
+    {(markup.on || marks.length > 0) && <MarkLayer marks={marks} space={spaces.view} tool={markup.on ? markup.tool : null} onAdd={markup.add}/>}
+    {!markup.on && !old && anchored.map(n => <NoteFlag key={n.number} number={n.number} active={shown?.number === n.number} label={'Note ' + n.number + ': ' + n.text}
+      place={element => { if (!element) return; flags.current.set(element, n.pin.point); viewer.current?.redraw(); return () => flags.current.delete(element) }} onClick={() => onShow(shown?.number === n.number ? null : n)}/>)}
+    {state.loading && <div className="absolute inset-0 grid place-items-center"><Spinner className="size-6"/></div>}
+    {state.error && <div role="alert" className="absolute inset-x-3 top-3 rounded-md border bg-background p-3 text-sm">{state.error}</div>}
+    {old && <p className="absolute top-3 left-1/2 -translate-x-1/2 rounded-md border bg-background px-3 py-1.5 text-sm shadow-md">The version that was sent back</p>}
+    {panel && info && !markup.on && <Parts {...{parts: info.parts, hidden, setHidden, viewer}}/>}
+    {info?.clips.length > 0 && !markup.on && <div className="absolute top-2 right-2 flex max-w-[60%] items-center gap-1 rounded-md border bg-background p-1 shadow-md">
+      <Tool label={playing ? 'Pause the animation' : 'Play the animation'} icon={playing ? Pause : Play} onClick={() => setPlaying(v => !v)}/>
+      {info.clips.length > 1 ? <Menu label="Animation" value={clip} onChange={setClip} items={info.clips.map(c => [c.id, c.name])}/> : <span className="truncate pr-2 text-xs">{info.clips[0].name}</span>}
+    </div>}
+    {markup.on ? <MarkupBar markup={markup} className="bottom-3"/> : info && <ViewerToolbar label="View" className="bottom-3">
+      <Tool label="Mark it up (M)" icon={PencilRuler} onClick={markup.begin}/>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="Look from" title="Look from" className="text-muted-foreground max-sm:size-11"><View/></Button></DropdownMenuTrigger>
+        <DropdownMenuContent side="top">{Object.entries(viewNames).map(([id, label]) => <DropdownMenuItem key={id} onSelect={() => { setTurned(true); viewer.current.look(id) }}>{label}</DropdownMenuItem>)}</DropdownMenuContent>
+      </DropdownMenu>
+      <Tool label="Start view" icon={Rotate3d} onClick={() => { setTurned(true); viewer.current.look('corner') }}/>
+      <Tool label="Parts (P)" icon={ListTree} active={panel} onClick={() => setPanel(v => !v)}/>
+      <Tool label="Triangles (W)" icon={Triangle} active={wire} onClick={() => setWire(v => !v)}/>
+      <Tool label={grid && cell ? 'Grid, ' + (cell < 1 ? '10 centimeter' : cell + ' meter') + ' squares' : 'Grid'} icon={Grid3x3} active={grid} onClick={() => setGrid(v => !v)}/>
+      {before && <Tool label="The version before (B)" icon={History} active={old} onClick={() => { onShow(null); setOld(v => !v) }}/>}
+    </ViewerToolbar>}
+  </div>
+}
