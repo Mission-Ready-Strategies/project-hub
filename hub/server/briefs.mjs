@@ -1,5 +1,7 @@
 // Briefs: Planning/briefs/<number>-<name>.md. The lines between the two --- marks
 // say who does the work and where it stands; everything after is the brief itself.
+// A file without those lines is a brief somebody handed over by hand: it opens as
+// text and never enters the queue.
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
@@ -25,6 +27,7 @@ export function parseBrief(id, raw) {
   }
   const body = (match ? match[2] : raw).trim()
   return {
+    queued: !!match,
     // Lines the hub does not know stay in the file.
     id, body, extra, title: head.title || body.match(/^#\s+(.+)$/m)?.[1] || id.replace(/^\d+-/, '').replace(/-/g, ' '),
     agent: makers[head.agent] ? head.agent : 'claude', model: modelShape.test(head.model || '') ? head.model || '' : '', effort: efforts.includes(head.effort) ? head.effort : '',
@@ -41,9 +44,9 @@ export function readBrief(id) {
 }
 export function briefs() {
   fs.mkdirSync(briefFolder, {recursive: true})
-  return fs.readdirSync(briefFolder).filter(n => n.endsWith('.md') && idShape.test(n.slice(0, -3))).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}))
-    .map(n => readBrief(n.slice(0, -3)))
+  return names().sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).map(readBrief).filter(b => b.queued)
 }
+const names = () => fs.readdirSync(briefFolder).filter(n => n.endsWith('.md') && idShape.test(n.slice(0, -3))).map(n => n.slice(0, -3))
 export function saveBrief(brief) {
   const line = value => String(value).replace(/\s+/g, ' ').trim()
   write(briefFile(brief.id), '---\n' + [...keys.filter(k => brief[k]).map(k => k + ': ' + line(brief[k])), ...brief.extra || []].join('\n') + '\n---\n\n' + brief.body.trim() + '\n')
@@ -63,7 +66,7 @@ export function makeBrief(data) {
   need(!data.id || old, 'That brief is not here any more', 404)
   need(!old || old.status !== 'running', 'This brief is running. Stop it before changing it.', 409)
   need(!old || data.revision === undefined || data.revision === briefRevision(old), 'The file of this brief changed while you had it open. Copy what you wrote, close this and open the brief again.', 409)
-  const top = briefs().reduce((n, b) => Math.max(n, parseInt(b.id) || 0), 0)
+  const top = Math.max(0, ...names().map(id => parseInt(id) || 0))
   const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48).replace(/-$/, '') || 'brief'
   const name = value => text(value, 120).replace(/[^\w./:[\]-]+/g, '-')
   return saveBrief({

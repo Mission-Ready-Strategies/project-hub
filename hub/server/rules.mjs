@@ -1,4 +1,4 @@
-// Planning/rules.md: the rules every agent reads before it works. The file is
+// Planning/rules.md, or the file "rules" names: the rules every agent reads before it works. The file is
 // plain Markdown, so it can be edited by hand or on the Rules page.
 //   ## Group
 //   ### R1. Title
@@ -7,10 +7,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
-import {root} from './config.mjs'
+import {config, root} from './config.mjs'
 import {HubError, need, text, write} from './files.mjs'
 
-const file = path.join(root, 'Planning/rules.md')
+const file = path.join(root, config().rules)
 const heading = '# Project rules\n\nEvery agent reads these before it starts, and names the ones that applied in its report. Each rule is a mistake that was already caught once. Keep the list short: when new feedback fits a rule, sharpen that rule instead of adding another.\n'
 const raw = () => fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : heading
 const hash = body => createHash('sha256').update(body).digest('hex').slice(0, 16)
@@ -53,7 +53,7 @@ export function saveRule({revision, rule, remove}) {
   const body = raw(), data = parse(body)
   if (revision !== undefined && revision !== hash(body)) throw new HubError(409, 'The rules changed since you opened them. Look again, then repeat that.')
   const lost = stray(body)
-  need(!lost, 'Saving here would remove "' + lost?.slice(0, 80) + '" from Planning/rules.md, because it is not part of a rule. Move it into a rule or above the first group, or change the file by hand.', 409)
+  need(!lost, 'Saving here would remove "' + lost?.slice(0, 80) + '" from ' + config().rules + ', because it is not part of a rule. Move it into a rule or above the first group, or change the file by hand.', 409)
   const clean = value => text(value, 4000).replace(/^#+\s/gm, '').replace(/^From: /gm, 'From ')
   const old = data.rules.find(r => r.number === Number(rule?.number))
   if (remove) {

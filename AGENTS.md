@@ -12,7 +12,7 @@ This project runs on a hub: a local web page the owner uses to watch agents, rev
 
 - **Mark what you take.** `node tools/hub.mjs asset start <id>` shows the owner it is being worked on. Briefs that name an asset do this by themselves.
 - **Run Blender through the line.** Use `node tools/blender.mjs --name "What it is" -- <what you would give Blender>`. Add `--big` for a large scene. Never start Blender directly: builds take turns so the computer does not run out of memory. Inside Codex's sandbox on a Mac, the same command hands the build to the hub and waits; the owner allows that once on the Blender page.
-- **Other agents are working too.** Touch only the files your work needs. Do not undo changes you did not make. Leave `hub/` and `tools/` alone unless that is the job.
+- **Other agents are working too.** Touch only the files your work needs. Do not undo changes you did not make. Leave `hub/` and `tools/` alone unless that is the job. If it is, put what only this project needs in `hub/src/own` and `hub/server/own`, so the rest can be kept up to date with the project hub.
 - **Assets** live in their own folder under `assets/`, with an `asset.json` that names them. The hub picks up new and changed files by itself.
 - **Screens** live in `Design/ui`, and early ideas in `Planning/mockups`.
 

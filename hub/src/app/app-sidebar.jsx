@@ -13,7 +13,7 @@ export function AppSidebar({page, onSearch}) {
   const waiting = type => Object.values(reviews).filter(r => r.type === type && r.status === 'Ready for review').length
   const counts = {
     assets: waiting('asset'), mockups: waiting('mockup'), playground: waiting('playground'),
-    feedback: Object.values(reviews).reduce((n, r) => n + openNotes(r).length, 0),
+    notes: Object.values(reviews).reduce((n, r) => n + openNotes(r).length, 0),
   }
   return <Sidebar collapsible="offcanvas">
     <SidebarHeader className="gap-3 p-3">

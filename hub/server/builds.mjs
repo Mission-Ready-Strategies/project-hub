@@ -4,6 +4,7 @@ import path from 'node:path'
 import {execFile, spawn} from 'node:child_process'
 import {root} from './config.mjs'
 import {HubError, need} from './files.mjs'
+import {mine} from './own.mjs'
 import {buildLog, changeLine, finished, freeMemory, hold, lineSettings, order, stopFile, tickets} from './line.mjs'
 
 let sizes = new Map(), sizesAt = 0
@@ -26,6 +27,7 @@ function latest(id) {
 const middle = list => { const s = list.toSorted((a, b) => a - b); return s.length >= 3 ? s[Math.floor(s.length / 2)] : null }
 
 export function builds() {
+  if (mine.line) return mine.line.state()
   const list = tickets(), settings = lineSettings(), free = freeMemory(), past = finished()
   const running = list.filter(t => t.status === 'running')
   memory(running)
@@ -46,7 +48,7 @@ export function builds() {
 // Start the builds that a sandboxed agent asked for. They join the line like any other.
 const taken = new Set()
 export function takeAsked() {
-  if (!lineSettings().handOff) return
+  if (mine.line || !lineSettings().handOff) return
   for (const t of tickets().filter(t => t.asked && !taken.has(t.id))) {
     taken.add(t.id)
     const cwd = path.resolve(root, String(t.asked.cwd || '')), out = path.relative(root, cwd)
@@ -58,6 +60,7 @@ export function takeAsked() {
 }
 
 export function buildAct({action, id, value}) {
+  if (mine.line) return mine.line.act({action, id, value})
   const settings = lineSettings(), ticket = tickets().find(t => t.id === id)
   const whole = (n, most) => need(Number.isInteger(n) && n >= 1 && n <= most, 'Choose a whole number from 1 to ' + most)
   switch (action) {

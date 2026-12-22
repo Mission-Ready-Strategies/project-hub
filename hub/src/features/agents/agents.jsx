@@ -18,11 +18,11 @@ import {duration, formatTime, plural, thousands} from '@/lib/format'
 import {cn} from '@/lib/utils'
 import {BriefDialog} from './brief-dialog'
 
-export const runWord = {running: 'Running', queued: 'Waiting', held: 'On hold', done: 'Done', failed: 'Failed', stopped: 'Stopped'}
+export const runWord = {running: 'Running', queued: 'Waiting', held: 'On hold', paused: 'Paused', review: 'Waiting for review', done: 'Done', failed: 'Failed', stopped: 'Stopped'}
 const effortWord = {xhigh: 'extra high'}
 
 function timing(a, now) {
-  if (a.status === 'running') return duration(now - a.started) + ' so far'
+  if (a.status === 'running') return a.started ? duration(now - a.started) + ' so far' : null
   if (a.ended && a.started) return 'Took ' + duration(a.ended - a.started) + ', ' + formatTime(a.ended, now, 'ended')
   return null
 }
@@ -37,13 +37,13 @@ export function AgentRow({agent: a, now, act, edit, makers, blocked, compact}) {
     a.status === 'queued' && ['Put on hold', Hand, () => did('hold', 'On hold')],
     a.status !== 'running' && ['Edit', Pencil, () => edit(a)],
     a.status !== 'running' && ['Delete', Trash2, () => setAsk('delete'), true],
-  ].filter(Boolean) : a.source === 'manual' || a.source === 'session' && a.status !== 'running' && a.agent === 'claude' ? [['Remove from this list', Trash2, () => act({action: 'forget', other: a.id})]] : []
+  ].filter(Boolean) : a.source === 'manual' ? [['Remove from this list', Trash2, () => act({action: 'forget', other: a.id})]] : []
   return <li className="py-4">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h3 className="font-medium wrap-anywhere">{a.name}</h3>
         <Facts className="mt-1 text-xs text-muted-foreground tabular-nums" items={[
-          <span className="font-medium text-foreground">{a.who}</span>, a.model, a.effort && (effortWord[a.effort] || a.effort) + ' effort', timing(a, now), usually(a.usual),
+          <span className="font-medium text-foreground">{a.who}</span>, a.model, a.effort && (effortWord[a.effort] || a.effort) + ' effort', timing(a, now), a.status === 'running' && a.seen && 'Last step ' + duration(now - a.seen) + ' ago', usually(a.usual),
           a.tokens?.total > 0 && thousands(a.tokens.total) + ' tokens', a.lane && 'Lane ' + a.lane, a.source === 'session' && 'Started in a ' + a.who + ' session',
         ]}/>
       </div>
@@ -59,10 +59,11 @@ export function AgentRow({agent: a, now, act, edit, makers, blocked, compact}) {
     {blocked && <p className="mt-1.5 text-sm text-muted-foreground">{blocked}</p>}
     {a.why && <p className="mt-1.5 text-sm text-destructive wrap-anywhere">{a.why}</p>}
     {a.refused && <p className="mt-1.5 max-w-prose text-sm text-muted-foreground wrap-anywhere">Claude was not allowed to run <span className="font-mono text-xs text-foreground">{a.refused[0]}</span>{a.refused.length > 1 && ' and ' + plural(a.refused.length - 1, 'more command')}. Commands it may run are listed under agents in hub.config.json.</p>}
+    {a.note && <p className="mt-1.5 max-w-prose text-sm text-muted-foreground wrap-anywhere">{a.note}</p>}
     {a.latest && <p className={cn('mt-1.5 max-w-prose text-sm whitespace-pre-line wrap-anywhere', a.status === 'running' ? 'line-clamp-4' : 'line-clamp-3')}>{a.latest}</p>}
-    {!compact && brief && (a.report || a.tail) && <div className="mt-2 space-y-1">
-      <Facts className="items-center text-xs" items={[<FileLink label="Brief" href={a.brief.url}/>, a.report && <FileLink label="Report" href={a.report.url}/>]}/>
-      {a.tail && <LogView name={a.name} lines={a.tail} full={'/api/agents/log?id=' + a.id}/>}
+    {!compact && (brief ? a.report || a.tail : a.brief || a.report || a.tail) && <div className="mt-2 space-y-1">
+      <Facts className="items-center text-xs" items={[a.brief && <FileLink label="Brief" href={a.brief.url}/>, a.report && <FileLink label="Report" href={a.report.url}/>]}/>
+      {a.tail && <LogView name={a.name} lines={a.tail} full={a.log?.url || '/api/agents/log?id=' + a.id}/>}
     </div>}
     {ask === 'stop' && <ConfirmDialog title={'Stop "' + a.name + '"?'} description="The agent ends where it is. Files it already changed stay as they are." keep="Let it run" confirm="Stop" close={close} onConfirm={() => did('stop', 'Stopping')}/>}
     {ask === 'delete' && <ConfirmDialog title={'Delete "' + a.name + '"?'} description="The brief and its log are deleted. A finished report stays in Planning/reports." confirm="Delete" close={close} onConfirm={() => did('delete', 'Brief deleted')}/>}
@@ -117,16 +118,16 @@ export function Agents() {
     <TopBar crumbs={[['Work'], ['Agents']]}/>
     <PageState data={data} error={data ? '' : error} label="the agents">{data && (() => {
       const {queue, makers, now, usage} = data, of = (...s) => data.agents.filter(a => s.includes(a.status))
-      const running = of('running'), waiting = of('queued').toSorted((a, b) => b.priority - a.priority)
+      const running = of('running').toSorted((a, b) => (b.started || 0) - (a.started || 0)), briefs = of('queued').filter(a => a.source === 'brief').length, waiting = of('queued').toSorted((a, b) => b.priority - a.priority)
       const busy = new Set(running.map(a => a.lane).filter(Boolean)), free = queue.limit - running.filter(a => a.source === 'brief').length
-      const why = a => !queue.on ? null : a.lane && busy.has(a.lane) ? 'Waits for the lane "' + a.lane + '" to be free' : free <= 0 ? 'Waits for a free place' : 'Starts in a moment'
+      const why = a => !queue.on || a.source !== 'brief' ? null : a.lane && busy.has(a.lane) ? 'Waits for the lane "' + a.lane + '" to be free' : free <= 0 ? 'Waits for a free place' : 'Starts in a moment'
       const row = extra => a => <AgentRow key={a.source + a.id} agent={a} {...{now, act, makers}} edit={setBrief} {...extra?.(a)}/>
       return <PageBody className="max-w-4xl">
         <PageHeader title="Agents"><Button onClick={() => setBrief({})}><Plus/>New brief</Button></PageHeader>
         <div className="mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border bg-card p-4">
           <div className="min-w-0">
             <p className="font-medium">{queue.on ? 'The queue is on' : 'The queue is paused'}</p>
-            <p className="text-sm text-muted-foreground">{queue.on ? 'Waiting briefs start by themselves when there is room.' : waiting.length ? plural(waiting.length, 'brief') + (waiting.length === 1 ? ' waits' : ' wait') + ' for you to turn it on. Running agents carry on.' : 'Nothing starts until you turn it on.'}</p>
+            <p className="text-sm text-muted-foreground">{queue.on ? 'Waiting briefs start by themselves when there is room.' : briefs ? plural(briefs, 'brief') + (briefs === 1 ? ' waits' : ' wait') + ' for you to turn it on. Running agents carry on.' : 'Nothing starts until you turn it on.'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Menu label="Agents at once" icon={Users} value={String(queue.limit)} onChange={v => act({action: 'limit', value: Number(v)})}
@@ -136,6 +137,8 @@ export function Agents() {
         </div>
         {error && <Notice className="mb-6">{error}</Notice>}
         <Group title="Running" agents={running} empty="No agent is running." row={row()}/>
+        <Group title="Waiting for review" agents={of('review').toSorted((a, b) => (b.ended || 0) - (a.ended || 0))} limit={8} row={row()}/>
+        <Group title="Paused" agents={of('paused')} row={row()}/>
         <Group title="Waiting" agents={waiting} row={row(a => ({blocked: why(a)}))}/>
         <Group title="On hold" agents={of('held')} row={row()}/>
         <Group title="Finished" agents={of('done', 'failed', 'stopped').toSorted((a, b) => (b.ended || 0) - (a.ended || 0))} limit={8} row={row()}/>

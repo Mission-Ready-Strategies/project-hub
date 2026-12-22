@@ -9,7 +9,7 @@ export function PageBody({className, children}) {
 
 export function PageHeader({title, description, children}) {
   return <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-    <div className="mr-auto min-w-0">
+    <div className="mr-auto min-w-0 sm:flex-1">
       <h1 className="font-display text-2xl leading-tight sm:text-3xl font-semibold">{title}</h1>
       {description && <p className="mt-2 text-muted-foreground">{description}</p>}
     </div>

@@ -60,7 +60,7 @@ function Player({info}) {
   // The kit tells the hub when someone taps to another screen inside it.
   useEffect(() => {
     const receive = e => {
-      if (e.origin !== location.origin || e.source !== frame.current?.contentWindow || e.data?.source !== 'hub-playground') return
+      if (e.origin !== location.origin || e.source !== frame.current?.contentWindow || e.data?.source !== (s.source || 'hub-playground')) return
       setState(now => clean({...now, ...e.data.state, device: now.device}, s))
     }
     window.addEventListener('message', receive)

@@ -1,8 +1,10 @@
 import {Progress as Bar} from '@/components/ui/progress'
 import {StatusMark} from '@/components/status-mark'
 
+// How much of the work inside is done. A goal counts the tasks in its milestones.
 export function Progress({item, items}) {
-  const children = items.filter(x => x.parent === item.id)
+  const inside = items.filter(x => x.parent === item.id)
+  const children = item.kind === 'Goal' ? inside.flatMap(m => items.filter(x => x.parent === m.id)) : inside
   const done = children.filter(x => x.status === 'Done').length
   if (!children.length) return <StatusMark value={item.status} className="text-xs"/>
   return <span className="inline-flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">

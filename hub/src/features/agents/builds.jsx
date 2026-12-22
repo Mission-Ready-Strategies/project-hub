@@ -19,8 +19,8 @@ function Row({build, status, facts, latest, children}) {
   return <li className="py-3.5">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h3 className="font-medium wrap-anywhere">{build.name}</h3>
-        <Facts className="mt-1 text-xs text-muted-foreground tabular-nums" items={[build.big && 'Large scene', ...facts, build.by && 'For brief ' + build.by.match(/^\d+/)?.[0]]}/>
+        <h3 className="font-medium wrap-anywhere">{build.name}{build.more > 0 && ' and ' + build.more + ' more'}</h3>
+        <Facts className="mt-1 text-xs text-muted-foreground tabular-nums" items={[build.kind, build.big && 'Large scene', ...facts, build.by && 'For brief ' + build.by.match(/^\d+/)?.[0]]}/>
       </div>
       <div className="flex shrink-0 items-center gap-1">{children}<StatusMark value={status} list={runStatuses} className="min-w-20 text-sm font-medium"/></div>
     </div>
@@ -35,6 +35,8 @@ export function Builds() {
     <TopBar crumbs={[['Work'], ['Blender builds']]}/>
     <PageState data={data} error={data ? '' : error} label="the Blender line">{data && (() => {
       const {now, running, waiting, finished, settings, free} = data
+      // A project's own line may not know how to stop a build, or how one ended.
+      const canStop = settings.stop !== false
       const short = running.length > 0 && free !== null && free < settings.minFreeMemory
       return <PageBody className="max-w-4xl">
         <PageHeader title="Blender builds" description="Builds take turns, so the computer never runs out of memory."/>
@@ -44,8 +46,8 @@ export function Builds() {
             <p className="text-sm text-muted-foreground tabular-nums">{settings.paused ? 'What is building finishes. Nothing new starts.' : free === null ? 'Builds start as places come free.' : free + '% of memory is free. ' + (short ? 'The next build waits until it is back above ' + settings.minFreeMemory + '%.' : 'A build starts when there is a place.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Menu label="Builds at once" icon={Layers} value={String(settings.limit)} onChange={v => act({action: 'limit', value: Number(v)})} items={choices(8, settings.limit, n => n === 1 ? '1 build at once' : n + ' builds at once')}/>
-            <Menu label="Large scenes at once" icon={Mountain} value={String(settings.bigLimit)} onChange={v => act({action: 'bigLimit', value: Number(v)})} items={choices(4, settings.bigLimit, n => n === 1 ? '1 large scene' : n + ' large scenes')}/>
+            <Menu label="Builds at once" icon={Layers} value={String(settings.limit)} onChange={v => act({action: 'limit', value: Number(v)})} items={choices(settings.most || 8, settings.limit, n => n === 1 ? '1 build at once' : n + ' builds at once')}/>
+            {settings.bigLimit && <Menu label="Large scenes at once" icon={Mountain} value={String(settings.bigLimit)} onChange={v => act({action: 'bigLimit', value: Number(v)})} items={choices(4, settings.bigLimit, n => n === 1 ? '1 large scene' : n + ' large scenes')}/>}
             <Button variant="outline" className="max-sm:h-11" onClick={() => act({action: settings.paused ? 'resume' : 'pause'})}>{settings.paused ? <Play/> : <Pause/>}{settings.paused ? 'Resume' : 'Pause'}</Button>
           </div>
         </div>
@@ -57,17 +59,17 @@ export function Builds() {
         <section className="mb-10">
           <SectionHeader title={<>In line <Count className="ml-1">{running.length + waiting.length}</Count></>}/>
           {running.length + waiting.length ? <ul className="divide-y border-b">
-            {running.map(b => <Row key={b.id} build={b} status="Building" latest={b.latest} facts={[duration(now - b.started) + ' so far', b.usual !== null && 'Usually ' + duration(b.usual * 1000), b.memory && size(b.memory) + ' of memory']}>
-              <Button size="sm" variant="ghost" className="text-muted-foreground max-sm:h-11" disabled={b.stopping} onClick={() => setStop(b)}><OctagonMinus/>{b.stopping ? 'Stopping' : 'Stop'}</Button></Row>)}
-            {waiting.map((b, i) => <Row key={b.id} build={b} status="Waiting" facts={[b.why, 'In line for ' + duration(now - b.created), b.usual !== null && 'Usually ' + duration(b.usual * 1000)]}>
+            {running.map(b => <Row key={b.id} build={b} status="Building" latest={b.latest} facts={[duration(now - b.started) + ' so far', b.usual && 'Usually ' + duration(b.usual * 1000), b.memory && size(b.memory) + ' of memory']}>
+              {canStop && <Button size="sm" variant="ghost" className="text-muted-foreground max-sm:h-11" disabled={b.stopping} onClick={() => setStop(b)}><OctagonMinus/>{b.stopping ? 'Stopping' : 'Stop'}</Button>}</Row>)}
+            {waiting.map((b, i) => <Row key={b.id} build={b} status="Waiting" facts={[b.why, 'In line for ' + duration(now - b.created), b.usual && 'Usually ' + duration(b.usual * 1000)]}>
               {i > 0 && <Button size="sm" variant="ghost" className="text-muted-foreground max-sm:h-11" onClick={() => act({action: 'first', id: b.id}, b.name + ' goes next')}><ArrowUpToLine/>Move to the front</Button>}
-              <Button size="sm" variant="ghost" className="text-muted-foreground max-sm:h-11" onClick={() => setStop(b)}><OctagonMinus/>Take out</Button></Row>)}
+              {canStop && <Button size="sm" variant="ghost" className="text-muted-foreground max-sm:h-11" onClick={() => setStop(b)}><OctagonMinus/>Take out</Button>}</Row>)}
           </ul> : <p className="border-b py-4 text-sm text-muted-foreground">Nothing is building.</p>}
         </section>
         {finished.length > 0 && <section>
           <SectionHeader title={<>Finished <Count className="ml-1">{finished.length}</Count></>}/>
-          <ul className="divide-y border-b">{finished.slice(0, all ? undefined : 10).map(b => <Row key={b.id} build={b} status={b.exit === 0 ? 'Done' : b.exit === 'stopped' ? 'Stopped' : 'Failed'}
-            facts={['Took ' + duration(b.seconds * 1000), b.waited > 5 && 'Waited ' + duration(b.waited * 1000), formatTime(b.ended, now, 'Ended')]}><FileLink label="Log" href={'/api/builds/log?id=' + b.id}/></Row>)}</ul>
+          <ul className="divide-y border-b">{finished.slice(0, all ? undefined : 10).map(b => <Row key={b.id} build={b} status={b.exit === undefined ? 'Ended' : b.exit === 0 ? 'Done' : b.exit === 'stopped' ? 'Stopped' : 'Failed'}
+            facts={['Took ' + duration(b.seconds * 1000), b.waited > 5 && 'Waited ' + duration(b.waited * 1000), formatTime(b.ended, now, 'Ended')]}>{b.exit !== undefined && <FileLink label="Log" href={'/api/builds/log?id=' + b.id}/>}</Row>)}</ul>
           {!all && finished.length > 10 && <Button variant="ghost" size="sm" className="mt-2 max-sm:h-11" onClick={() => setAll(true)}>Show all {finished.length}</Button>}
         </section>}
         {settings.handOff && <div className="mt-10 flex min-h-11 items-center justify-between gap-4 border-t pt-4">

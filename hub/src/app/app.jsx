@@ -18,12 +18,16 @@ import {Mockups} from '@/features/mockups/mockups'
 import {Playground} from '@/features/playground/playground'
 import {Agents} from '@/features/agents/agents'
 import {Builds} from '@/features/agents/builds'
-import {Feedback} from '@/features/feedback/feedback'
+import {NotesPage} from '@/features/notes/notes-page'
 import {Rules} from '@/features/rules/rules'
+import {Sounds} from '@/features/sounds/sounds'
+import {StoreArt} from '@/features/store-art/store-art'
+import {pages as ownPages} from '@/own'
 
 const screens = {
   '': Overview, agents: Agents, builds: Builds, tracker: WorkPage, milestones: WorkPage, goals: WorkPage,
-  assets: AssetReview, playground: Playground, mockups: Mockups, feedback: Feedback, rules: Rules, documents: Documents,
+  assets: AssetReview, playground: Playground, mockups: Mockups, 'store-art': StoreArt, sounds: Sounds, notes: NotesPage, rules: Rules, documents: Documents,
+  ...Object.fromEntries(ownPages.map(p => [p.id, p.screen])),
 }
 
 function Hub() {

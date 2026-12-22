@@ -13,10 +13,10 @@ import {readBrief} from './briefs.mjs'
 import {subjects} from './catalog.mjs'
 
 export const READY = 'Ready for review', AUDIT = 'Waiting for audit', QUEUED = 'Queued', WORKING = 'In progress', APPROVED = 'Approved'
-const store = path.join(root, 'Planning/reviews.json')
-const shots = path.join(root, 'Planning/feedback/shots')
+const store = () => path.join(root, config().reviews)
+export const shots = path.join(root, config().feedback, 'shots')
 const before = path.join(local, 'before')
-const notesFile = path.join(root, 'Planning/feedback/notes.md')
+const notesFile = path.join(root, config().feedback, 'notes.md')
 const arrival = () => config().auditFirst ? AUDIT : READY
 // A file name for an id. When two ids would share one, the hash keeps them apart.
 const slug = id => {
@@ -38,17 +38,34 @@ function fingerprint(files) {
   try {
     const all = files.map(digest)
     if (!all.length || Date.now() - Math.max(...all.map(d => d.mtime)) < 1000) return null
-    return createHash('sha256').update(all.map(d => d.hash).join('')).digest('hex').slice(0, 24)
+    return createHash('sha256').update(all.map(d => d.hash).join('')).digest('hex')
   } catch (e) {
     if (['ENOENT', 'EACCES', 'EBUSY'].includes(e.code)) return null
     throw e
   }
 }
 
+// Older records keep the first part of a fingerprint only.
+const same = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a))
+
 function move(record, status, action, extra = {}) {
-  const at = new Date().toISOString(), revision = (record.revision || 0) + 1
-  return {...record, ...extra, status, revision, updatedAt: at,
-    history: [...(record.history || []), {at, action, status, ...(extra.approvedBy && {by: extra.approvedBy})}].slice(-40)}
+  const at = new Date().toISOString(), revision = (record.revision || 0) + 1, next = {...record, ...extra}
+  return {...next, status, revision, updatedAt: at,
+    history: [...(record.history || []), {at, action, status, revision, ...(status === APPROVED && {approvedBy: next.approvedBy, digest: next.digest})}]}
+}
+
+// Notes from before they had a number and a state. A note counted as open while
+// its subject was in the queue. Everything that was in it stays in it.
+function readNotes(all) {
+  for (const record of Object.values(all)) {
+    if (!record.notes?.length || record.notes.every(n => n.number)) { record.notes ||= []; continue }
+    const open = [QUEUED, WORKING, 'Changes requested'].includes(record.status)
+    let top = Math.max(0, ...record.notes.map(n => n.number || 0))
+    record.notes = record.notes.map(n => n.number ? n : {...n, number: ++top, at: n.at || n.createdAt || record.updatedAt, by: n.by || config().reviewer,
+      ...(open ? {state: 'Open'} : {state: 'Fixed', fixed: {by: config().lead, at: record.readyAt || record.updatedAt, why: 'A new version came in after this note'}})})
+    record.lastNote = top
+  }
+  return all
 }
 
 // Keep the version that was sent back, so the next one can be compared with it.
@@ -72,16 +89,16 @@ const beforeList = id => {
     .map(name => '/before/' + encodeURIComponent(id) + '/' + parseInt(name) + path.extname(name) + '?v=' + Math.round(fs.statSync(path.join(folder, name)).ctimeMs).toString(36))
 }
 
-const read = () => readJson(store, {})
+const read = () => readNotes(readJson(store(), {}))
 function save(all, names) {
-  writeJson(store, all)
+  writeJson(store(), all)
   writeNotes(all, names)
 }
 
 // While its brief runs, new files are half-done work. They count once the agent is
 // finished; without any, or with a note that came in meanwhile, it goes back in the queue.
 function working(record, now) {
-  const {brief, startedAt, changed, ...rest} = record, fresh = record.digest !== now
+  const {brief, startedAt, changed, ...rest} = record, fresh = !same(record.digest, now)
   if (readBrief(brief)?.status === 'running') return fresh ? {...record, digest: now, changed: true} : null
   const open = record.notes.filter(n => n.state === 'Open')
   const back = changed || fresh ? open.some(n => n.at > startedAt) : open.length > 0
@@ -96,9 +113,9 @@ export function refresh() {
     const record = all[id], now = fingerprint(subject.files)
     if (!now) continue
     let next
-    if (!record) next = move({notes: [], digest: now}, arrival(), 'added')
+    if (!record) { if (subject.type !== 'mockup' || config().mockupsWait) next = move({notes: [], digest: now}, arrival(), 'added') }
     else if (record.status === WORKING && record.brief) next = working(record, now)
-    else if (record.digest !== now) next = move({...record, digest: now, approvedBy: undefined}, arrival(), 'new file')
+    else if (!same(record.digest, now)) next = move({...record, digest: now, approvedBy: undefined}, arrival(), 'new file')
     if (next) { all[id] = next; changed = true }
   }
   if (changed || !fs.existsSync(notesFile)) save(all, list)
@@ -111,7 +128,7 @@ export function reviews() {
   for (const [id, record] of Object.entries(all)) {
     if (!list.has(id) && !record.notes.length) continue
     const {history, ...rest} = record
-    out[id] = {...rest, name: list.get(id)?.name || id, type: list.get(id)?.type || 'gone', url: list.get(id)?.url || null, before: beforeList(id)}
+    out[id] = {...rest, name: list.get(id)?.name || id, type: list.get(id)?.type || 'gone', url: list.get(id)?.url || null, picture: list.get(id)?.picture, before: beforeList(id)}
   }
   return out
 }
@@ -154,7 +171,8 @@ function newNote(id, record, body) {
 export function act(id, body) {
   const {all, list} = refresh()
   const subject = list.get(id)
-  const record = all[id]
+  // A mockup nobody has to look at gets its record with the first note.
+  const record = all[id] || (subject && {notes: [], digest: fingerprint(subject.files), status: arrival(), revision: 0})
   need(record, 'Nothing here is called ' + id, 404)
   if (body.revision !== undefined && body.revision !== record.revision) throw new HubError(409, 'This changed since you opened it. Look at it again, then repeat that.')
   const note = body.note === undefined ? null : record.notes.find(n => n.number === Number(body.note))
@@ -192,7 +210,7 @@ export function act(id, body) {
       need(subject, 'The file is not there any more', 404)
       need([READY, AUDIT].includes(record.status), 'Approve works once a file is ready for review', 409)
       const by = text(body.by, 60) || config().reviewer, at = new Date().toISOString()
-      next = move({...record, notes: record.notes.map(n => n.state === 'Open' ? {...n, state: 'Fixed', fixed: {by, at, why: 'Approved as it is'}} : n)}, APPROVED, 'approved', {approvedBy: by, approvedAt: at})
+      next = move({...record, digest: fingerprint(subject.files) || record.digest, notes: record.notes.map(n => n.state === 'Open' ? {...n, state: 'Fixed', fixed: {by, at, why: 'Approved as it is'}} : n)}, APPROVED, 'approved', {approvedBy: by, approvedAt: at})
       fs.rmSync(path.join(before, slug(id)), {recursive: true, force: true})
       break
     }
@@ -221,7 +239,11 @@ function describe(note) {
   if (note.pin?.part) facts.push('part ' + note.pin.part)
   if (note.pin) facts.push('at ' + note.pin.point.map(n => n.toFixed(3)).join(', '))
   if (note.view) facts.push('seen from ' + note.view.position.map(n => n.toFixed(2)).join(', ') + ' toward ' + note.view.target.map(n => n.toFixed(2)).join(', '))
-  if (note.screen) facts.push('screen ' + JSON.stringify(note.screen))
+  // The screen in words, then what it was showing, for whoever has to open it the same way.
+  if (note.screen) {
+    const {label, device, ...rest} = note.screen
+    facts.push([label, device].filter(Boolean).join(' on ') || 'the screen', ...(Object.keys(rest).length ? ['shown as ' + JSON.stringify(rest)] : []))
+  }
   for (const m of note.marks || []) if (m.on) facts.push('marked ' + m.on)
   return `- Note ${note.number}, ${day(note.at)}, ${note.by}: "${note.text.replace(/\s+/g, ' ')}"`
     + (facts.length ? `\n  - Where: ${facts.join('; ')}` : '')
@@ -230,7 +252,7 @@ function describe(note) {
     + (note.fixed ? `\n  - Fixed ${day(note.fixed.at)} by ${note.fixed.by}: ${note.fixed.why.replace(/\s+/g, ' ')}` : '')
 }
 function writeNotes(all, list) {
-  const out = ['# Every note from review', '', 'Written by the hub from `Planning/reviews.json`. Do not edit it by hand. The rules drawn from these notes are in `Planning/rules.md`.']
+  const out = ['# Every note from review', '', 'Written by the hub from `' + config().reviews + '`. Do not edit it by hand. The rules drawn from these notes are in `' + config().rules + '`.']
   const group = (title, state) => {
     const lines = Object.entries(all).filter(([, r]) => r.notes.some(n => n.state === state))
       .sort(([, a], [, b]) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))

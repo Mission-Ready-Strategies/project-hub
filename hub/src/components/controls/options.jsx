@@ -31,7 +31,7 @@ export function Tiles({label, items, value, onChange, disabled, layout='grid', c
       const button = <button key={item.id} type="button" aria-pressed={active} aria-label={item.name || item.label} title={item.name || item.label}
         disabled={disabled || item.disabled} onClick={e => onChange(item.id,!active,e)}
         className={cn('flex min-w-0 gap-1 rounded-md border p-1 text-xs font-medium focus-visible:-outline-offset-2 disabled:opacity-50',
-          list ? 'h-11 items-center gap-2 text-left' : swatch ? 'relative h-11 items-center justify-center' : 'flex-col items-stretch', item.selection && 'h-full w-full',
+          list ? cn('h-11 items-center gap-2 text-left', !item.image && !item.preview && 'px-3') : swatch ? 'relative h-11 items-center justify-center' : 'relative flex-col items-stretch', item.selection && 'h-full w-full',
           active ? 'border-ring bg-selected text-selected-foreground' : 'hover:bg-accent')}>
         {swatch ? <>
           <span className="absolute inset-1 rounded-md" style={{backgroundColor:item.color}}/>
@@ -40,7 +40,7 @@ export function Tiles({label, items, value, onChange, disabled, layout='grid', c
           {item.preview || (item.image && <img src={item.image} loading="lazy" alt=""
             className={cn('rounded-md bg-stage object-contain',list ? 'h-8 w-14' : 'h-16 w-full')}/>)}
           <span className={cn('flex min-w-0 flex-1 items-center gap-1',!list && 'justify-center wrap-anywhere')}>
-            {!list && check}<span className={list ? 'truncate' : undefined}>{item.label}
+            {!list && (item.image || item.preview ? active && <span className="absolute top-1.5 right-1.5 rounded-md bg-selected p-0.5">{check}</span> : check)}<span className={list ? 'truncate' : undefined}>{item.label}
               {item.detail && <span className="block truncate text-muted-foreground">{item.detail}</span>}
             </span>
             {item.status && <StatusMark iconOnly value={item.status} list={reviewStatuses}/>}

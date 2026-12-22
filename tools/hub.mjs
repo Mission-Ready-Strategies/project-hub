@@ -17,8 +17,9 @@ const help = `node tools/hub.mjs <what> [action] ...
             [--asset id] [--lane name] [--model name] [--effort high] [--hold]
   brief queue|hold|stop <brief>
   queue on|off
-  agent add "name" [--id id] [--agent chatgpt|claude] [--model name] [--latest "text"]
-  agent update <id> [--status done|failed|stopped] [--latest "text"]
+  agent add "name" [--id id] [--agent chatgpt|claude] [--model name] [--latest "text"] [--note "text"]
+            [--pid number | --run id]       a process or Claude run the hub can watch
+  agent update <id> [--status done|failed|stopped|paused] [--latest "text"] [--note "text"]
   rule list
   rule add "title" --body "text" [--group name] [--from "where it came from"]
   item list [goal|milestone|task|issue|playtest]
@@ -112,8 +113,8 @@ const commands = {
     async off() { await call('/api/agents', {action: 'off'}); say('The queue is paused. Running agents carry on.') },
   },
   agent: {
-    async add() { const {id, agent, model, latest} = options; const out = await call('/api/agents', {action: 'record', agent: {id, name: must(rest[0], 'Name the agent'), agent, model, latest}}); say('Added as ' + out.id) },
-    async update() { const {status, latest, model} = options; await call('/api/agents', {action: 'record', agent: {id: must(rest[0], 'Which agent?'), status, latest, model}}); say('Updated.') },
+    async add() { const {id, agent, model, latest, note, pid, run} = options; const out = await call('/api/agents', {action: 'record', agent: {id, name: must(rest[0], 'Name the agent'), agent, model, latest, note, pid, run}}); say('Added as ' + out.id) },
+    async update() { const {status, latest, model, note, pid, run} = options; await call('/api/agents', {action: 'record', agent: {id: must(rest[0], 'Which agent?'), status, latest, model, note, pid, run}}); say('Updated.') },
   },
   rule: {
     async list() { for (const r of (await call('/api/rules')).rules) say(`R${r.number}. ${r.title} (${r.group})`) },

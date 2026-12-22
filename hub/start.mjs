@@ -2,14 +2,17 @@
 // the server, and starts it again after a server code change or a crash.
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {build, stale} from './scripts/build.mjs'
+import {build, built, stale} from './scripts/build.mjs'
 
 const [major, minor] = process.versions.node.split('.').map(Number)
 if (major < 22 || major === 22 && minor < 15) {
   console.error('Project Hub needs Node 22.15 or newer. This is ' + process.version + '.')
   process.exit(1)
 }
-if (stale()) await build()
+if (stale()) try { await build() } catch (e) {
+  if (!built()) throw e
+  console.error('The pages could not be built again, so the hub shows the ones from before. ' + e.message)
+}
 let child, stopping = false, quick = 0
 function run() {
   const began = Date.now()

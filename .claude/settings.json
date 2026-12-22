@@ -4,11 +4,5 @@
       "Bash(node tools/hub.mjs *)",
       "Bash(node tools/blender.mjs *)"
     ]
-  },
-  "hooks": {
-    "PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/tools/claude-hook.mjs\"", "timeout": 10}]}],
-    "PostToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/tools/claude-hook.mjs\"", "timeout": 10}]}],
-    "SubagentStop": [{"hooks": [{"type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/tools/claude-hook.mjs\"", "timeout": 10}]}],
-    "SessionEnd": [{"hooks": [{"type": "command", "command": "node \"${CLAUDE_PROJECT_DIR}/tools/claude-hook.mjs\"", "timeout": 10}]}]
   }
 }

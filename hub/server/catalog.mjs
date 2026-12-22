@@ -1,9 +1,11 @@
-// What can be reviewed: every assets/**/asset.json, every page and picture in
-// Planning/mockups, and the UI playground. Read fresh, so new work shows up by itself.
+// What can be reviewed: every assets/**/asset.json, the lists scripts write in the
+// folder "lists" names, every page and picture in Planning/mockups, the UI
+// playground, and what the project adds itself. New work shows up by itself.
 import fs from 'node:fs'
 import path from 'node:path'
 import {config, root} from './config.mjs'
 import {rel, stamp, text, under} from './files.mjs'
+import {mine} from './own.mjs'
 import {kitFiles, kitReady} from './playground.mjs'
 
 const assetsFolder = path.join(root, 'assets')
@@ -32,11 +34,19 @@ function whole(file) {
   return head.toString('ascii', 0, 4) === 'glTF' && head.readUInt32LE(8) === s.size
 }
 
-function readAsset(file, raw, problems) {
-  const folder = path.dirname(file), where = rel(file)
+// Several pages ask within the same second; hundreds of files need one look.
+const brief = work => {
+  let value, at = 0
+  return () => Date.now() - at < 900 ? value : (value = work(), at = Date.now(), value)
+}
+
+// folder: where the paths in the entry start.
+function readAsset(file, raw, problems, folder = path.dirname(file)) {
+  const where = rel(file)
   const id = text(raw?.id, 80)
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) return problems.push(where + ': id needs lowercase letters, digits and dashes')
-  const list = Array.isArray(raw.files) ? raw.files : raw.file ? [{file: raw.file}] : []
+  const one = raw.file || raw.glb || raw.image
+  const list = Array.isArray(raw.files) ? raw.files : one ? [{file: one}] : []
   const files = []
   for (const [i, entry] of list.entries()) {
     const target = under(folder, entry?.file)
@@ -46,34 +56,40 @@ function readAsset(file, raw, problems) {
     files.push({label: text(entry.label, 40) || (list.length > 1 ? 'File ' + (i + 1) : 'File'), kind: kindOf(target), path: rel(target), local: target, version: stamp(target)})
   }
   if (!files.length) return
-  const picture = value => { const target = under(folder, value); return target && kindOf(target) === 'image' ? target : null }
+  const picture = value => { const target = under(folder, value); return target && kindOf(target) === 'image' ? {local: target, version: stamp(target)} : null }
   const category = text(raw.category, 60) || 'Other'
   const budget = Number(raw.budget) || Number(config().budgets[category]) || null
   return {
-    id, name: text(raw.name, 120) || id, category, description: text(raw.description, 800), folder: rel(folder), files, budget,
-    preview: picture(raw.preview), references: (Array.isArray(raw.references) ? raw.references : []).map(picture).filter(Boolean),
+    id, name: text(raw.name, 120) || id, category, description: text(raw.description, 800), folder: rel(path.dirname(files[0].local)), files, budget,
+    // A sheet of renders beside a model stands in for a picture nobody made yet.
+    preview: picture(raw.preview) || (files[0].kind === 'model' ? picture(path.relative(folder, path.join(path.dirname(files[0].local), 'sheet.png'))) : null), references: (Array.isArray(raw.references) ? raw.references : []).map(picture).filter(Boolean),
     modifiedAt: Math.max(...files.map(f => fs.statSync(f.local).mtimeMs)),
   }
 }
 
-export function assets() {
+export const assets = brief(() => {
   const out = new Map(), problems = []
-  for (const file of find(assetsFolder, 'asset.json')) {
+  const take = (file, folder, said) => {
     let raw
-    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { problems.push(rel(file) + ' is not valid JSON'); continue }
+    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { problems.push(rel(file) + ' is not valid JSON'); return }
     for (const entry of [].concat(raw)) {
-      const asset = readAsset(file, entry, problems)
+      const asset = readAsset(file, entry, said, folder)
       if (!asset) continue
       if (out.has(asset.id)) problems.push(rel(file) + ': the id ' + asset.id + ' is already used in ' + out.get(asset.id).folder)
       else out.set(asset.id, asset)
     }
   }
-  return {list: [...out.values()].sort((a, b) => a.name.localeCompare(b.name)), problems}
-}
+  for (const file of find(assetsFolder, 'asset.json')) take(file, undefined, problems)
+  // Paths in a list start at the project folder. A script writes it, often before
+  // every file is made or on another computer, so a missing file is no problem.
+  const lists = config().lists && path.join(root, config().lists)
+  if (lists && fs.existsSync(lists)) for (const name of fs.readdirSync(lists).filter(n => n.endsWith('.json')).sort()) take(path.join(lists, name), root, [])
+  return {list: [...out.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})), problems}
+})
 
 // Support folders hold shared art and scripts. They are served but not listed.
 const support = new Set(['shared', 'assets', 'img', 'images', 'fonts', 'css', 'js', 'lib', 'vendor'])
-export function mockups() {
+export const mockups = brief(() => {
   const out = []
   const walk = (folder, depth) => {
     if (!fs.existsSync(folder)) return
@@ -90,7 +106,7 @@ export function mockups() {
   }
   walk(mockupFolder, 2)
   return out.sort((a, b) => a.file.localeCompare(b.file, undefined, {numeric: true}))
-}
+})
 export const mockupFile = file => under(mockupFolder, file)
 
 // A page and the styles, scripts and pictures beside it that it names.
@@ -116,16 +132,17 @@ export function subjects() {
   for (const asset of assets().list) out.set(asset.id, {id: asset.id, name: asset.name, type: 'asset', files: asset.files.map(f => f.local), url: '/assets#' + asset.id})
   for (const m of mockups()) out.set(m.id, {id: m.id, name: mockupName(m.file), type: 'mockup', files: pageFiles(m), url: '/mockups/' + m.file})
   if (kitReady()) out.set(PLAYGROUND, {id: PLAYGROUND, name: 'UI playground', type: 'playground', files: kitFiles(), url: '/playground'})
+  for (const s of mine.subjects()) out.set(s.id, s)
   return out
 }
 
 export function publicAsset(asset) {
-  const url = (slot, target) => '/files/' + asset.id + '/' + slot + '/' + encodeURIComponent(path.basename(target)) + '?v=' + stamp(target)
+  const url = (slot, target, version) => '/files/' + asset.id + '/' + slot + '/' + encodeURIComponent(path.basename(target)) + '?v=' + version
+  const files = asset.files.map(({local, ...f}, i) => ({...f, url: url(i, local, f.version)}))
   return {
-    ...asset,
-    files: asset.files.map(({local, ...f}, i) => ({...f, url: url(i, local)})),
-    preview: asset.preview ? url('preview', asset.preview) : asset.files.find(f => f.kind === 'image') ? url(asset.files.findIndex(f => f.kind === 'image'), asset.files.find(f => f.kind === 'image').local) : null,
-    references: asset.references.map((target, i) => url('reference-' + i, target)),
+    ...asset, files,
+    preview: asset.preview ? url('preview', asset.preview.local, asset.preview.version) : files.find(f => f.kind === 'image')?.url || null,
+    references: asset.references.map((r, i) => url('reference-' + i, r.local, r.version)),
   }
 }
 
@@ -133,7 +150,7 @@ export function publicAsset(asset) {
 export function assetFile(id, slot) {
   const asset = assets().list.find(a => a.id === id)
   if (!asset) return null
-  if (slot === 'preview') return asset.preview
+  if (slot === 'preview') return asset.preview?.local || null
   const reference = slot.match(/^reference-(\d+)$/)
-  return reference ? asset.references[reference[1]] || null : asset.files[slot]?.local || null
+  return (reference ? asset.references[reference[1]] : asset.files[slot])?.local || null
 }

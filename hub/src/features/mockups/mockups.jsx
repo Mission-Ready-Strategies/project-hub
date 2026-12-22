@@ -7,6 +7,7 @@ import {TopBar} from '@/app/top-bar'
 import {openNotes, statusOf, useReview} from '@/app/review'
 import {Segmented} from '@/components/controls'
 import {SearchInput} from '@/components/search-input'
+import {Facts} from '@/components/facts'
 import {StatusMark, reviewStatuses} from '@/components/status-mark'
 import {useMarkup} from '@/features/review/markup'
 import {ReviewPanel} from '@/features/review/review-panel'
@@ -73,7 +74,7 @@ function Mockup({mockup: m, title}) {
 export function Mockups({route}) {
   const {mockups, reviews, name} = useReview()
   const [query, setQuery] = useState('')
-  const titleOf = m => reviews[m.id]?.name || m.file, current = mockups.find(m => m.file === route.slug)
+  const titleOf = m => m.name, folder = m => m.file.split('/').slice(0, -1).join('/'), current = mockups.find(m => m.file === route.slug)
   const shown = mockups.filter(m => matches([m.file, titleOf(m)], query))
   const title = current && titleOf(current)
   useEffect(() => { if (title) document.title = title + ' | ' + name }, [title, name])
@@ -93,8 +94,8 @@ export function Mockups({route}) {
           {shown.map(m => { const open = openNotes(reviews[m.id]).length; return <Item key={m.id} size="sm" asChild className={cn('flex-nowrap gap-3 rounded-md p-2', m === current && 'bg-selected text-selected-foreground')}>
             <a href={href(m.file)} aria-current={m === current ? 'page' : undefined}>
               <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-stage">{m.kind === 'image' ? <img src={m.url} alt="" loading="lazy" className="size-full object-cover"/> : <FileCode className="size-4 text-muted-foreground"/>}</span>
-              <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full truncate">{titleOf(m)}</ItemTitle><ItemDescription className="truncate text-xs">{open ? plural(open, 'open note') : formatTime(m.modifiedAt)}</ItemDescription></ItemContent>
-              <ItemActions><StatusMark value={statusOf(reviews, m.id)} list={reviewStatuses} iconOnly/></ItemActions>
+              <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full truncate">{titleOf(m)}</ItemTitle><ItemDescription className="truncate text-xs">{open ? plural(open, 'open note') : <Facts items={[folder(m), formatTime(m.modifiedAt)]}/>}</ItemDescription></ItemContent>
+              {reviews[m.id] && <ItemActions><StatusMark value={statusOf(reviews, m.id)} list={reviewStatuses} iconOnly/></ItemActions>}
             </a></Item> })}
           {!shown.length && <p className="p-3 text-muted-foreground">No mockups match.</p>}
         </ItemGroup>

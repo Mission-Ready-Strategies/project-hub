@@ -18,7 +18,7 @@ function Result({icon: Icon, value, label, detail, onSelect}) {
 
 export function CommandSearch({open, onOpenChange}) {
   const [query, setQuery] = useState(''), [rules, setRules] = useState([])
-  const {data, edit} = useProject(), {assets, reviews} = useReview()
+  const {data, edit} = useProject(), {assets, mockups, reviews} = useReview()
   useEffect(() => { if (open) getJson('/api/rules').then(r => setRules(r.rules)).catch(() => {}) }, [open])
   const go = url => () => { onOpenChange(false); location.assign(url) }
   return <CommandDialog filter={rank} open={open} onOpenChange={onOpenChange} title="Search the hub" description="Find a page, asset, mockup, work item, rule or document">
@@ -27,7 +27,7 @@ export function CommandSearch({open, onOpenChange}) {
       <CommandEmpty>No results found.</CommandEmpty>
       <CommandGroup heading="Pages">{pages.map(([key, name, Icon]) => <Result key={key} icon={Icon} value={name + ' page'} label={name} onSelect={go('/' + key)}/>)}</CommandGroup>
       {assets.length > 0 && <CommandGroup heading="Assets">{assets.map(a => <Result key={a.id} icon={Box} value={a.name + ' ' + a.category + ' asset ' + a.id} label={a.name} detail={reviews[a.id]?.status} onSelect={go('/assets#' + a.id)}/>)}</CommandGroup>}
-      <CommandGroup heading="Mockups">{Object.entries(reviews).filter(([, r]) => r.type === 'mockup').map(([id, r]) => <Result key={id} icon={MonitorSmartphone} value={r.name + ' ' + id} label={r.name} detail={r.status} onSelect={go(r.url)}/>)}</CommandGroup>
+      <CommandGroup heading="Mockups">{mockups.map(m => <Result key={m.id} icon={MonitorSmartphone} value={m.name + ' ' + m.id} label={m.name} detail={reviews[m.id]?.status} onSelect={go('/mockups/' + m.file)}/>)}</CommandGroup>
       {data && <CommandGroup heading="Work">{data.items.map(i => <Result key={i.id} icon={ListTodo} value={i.title + ' ' + i.kind + ' ' + i.id + ' ' + (i.notes || '')} label={i.title} detail={i.kind} onSelect={() => { onOpenChange(false); edit('items', i) }}/>)}</CommandGroup>}
       {rules.length > 0 && <CommandGroup heading="Rules">{rules.map(r => <Result key={r.number} icon={Ruler} value={'R' + r.number + ' ' + r.title + ' ' + r.body} label={'R' + r.number + '. ' + r.title} onSelect={go('/rules#r' + r.number)}/>)}</CommandGroup>}
       {data && <CommandGroup heading="Documents">{data.documents.map(d => <Result key={d.id} icon={FileText} value={d.title + ' document ' + d.id} label={d.title} onSelect={go('/documents/' + d.id)}/>)}</CommandGroup>}

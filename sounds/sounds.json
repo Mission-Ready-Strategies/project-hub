@@ -1,0 +1,13 @@
+{
+  "groups": {
+    "workshop": {"title": "In the workshop", "words": "Things and machines"},
+    "screens": {"title": "Buttons and screens", "words": "Taps and rewards"}
+  },
+  "sounds": {
+    "workshop/door-bell": {"name": "Door bell", "when": "A customer comes in", "volume": 0.6},
+    "workshop/drawer": {"name": "Toolbox drawer", "when": "You open or close the toolbox. One of the two plays at random", "volume": 0.5},
+    "workshop/lamp-hum": {"name": "Lamp hum", "when": "The bench lamp is on", "loops": true, "volume": 0.15},
+    "screens/tap": {"name": "Tap", "when": "You press any button", "volume": 0.4},
+    "screens/paid": {"name": "Paid", "when": "A job is handed back and money comes in", "volume": 0.6}
+  }
+}

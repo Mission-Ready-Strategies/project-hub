@@ -2,7 +2,7 @@
 
 A local web page for running a project with AI agents. See what ChatGPT and Claude are working on, keep Blender builds in line, mark up models and screens right where something is wrong, and hand those notes back to an agent.
 
-![The overview, with three pieces ready to look at](docs/overview.jpg)
+![The overview, with five pieces ready to look at](docs/overview.jpg)
 
 Everything is stored as plain files in your project. There is no account, no database and no cloud service.
 
@@ -10,12 +10,14 @@ Everything is stored as plain files in your project. There is no account, no dat
 
 | Page | What it is for |
 | --- | --- |
-| **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See what each one is doing, its log, its report, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up too. |
+| **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See what each one is doing, its log, its report, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up by themselves. |
 | **Blender builds** | Every build takes its turn, so ten agents never fill your memory at once. Limits for normal builds and large scenes, pause, reorder and stop. |
 | **Asset review** | Turn 3D models around, look at each part, its triangles and its size, and compare with the version you sent back. Pictures, sound and video work too. |
 | **UI playground** | Your real interface on every device you list, with its numbers, states and events under your control. |
 | **Mockups** | HTML pages and pictures on a phone or a desktop. |
-| **Feedback** | Draw on any of these and write what should change. The note keeps the camera, the part, the screen and a picture of your marks. |
+| **Store art** | The icon, thumbnails, ads and badges for your store page, side by side the way people see them. |
+| **Sounds** | Every sound with what it is for, played one by one or in a row. |
+| **Notes** | Draw on any of these and write what should change. The note keeps the camera, the part, the screen and a picture of your marks. |
 | **Rules** | The short list every agent reads before it starts. Notes that keep coming back become rules. |
 | **Tracker** | Goals, milestones, tasks, issues and playtests, with documents beside them. |
 
@@ -72,6 +74,8 @@ The queue starts paused. Nothing runs until you turn it on.
 | Folder | What goes in it |
 | --- | --- |
 | `assets/<name>/` | The files of one asset and an `asset.json` that names them |
+| `assets/store/` | Store art. An `asset.json` as below; the start of an id says where a picture goes: `store-icon`, `store-thumb-`, `store-ad-`, `store-pass-`, `store-product-` or `store-badge-`. |
+| `sounds/` | Sound files, and a `sounds.json` that says what each one is for |
 | `Design/ui/` | Your interface for the playground. [Its README](Design/ui/README.md) says what the page needs. |
 | `Planning/briefs/` | One Markdown file for each brief |
 | `Planning/rules.md` | The project rules |
@@ -131,6 +135,12 @@ These are in `hub.config.json`. Only the port needs a restart.
 | `blender.lineFolder` | Point several projects at one folder, such as `~/.blender-line`, and they share one line |
 | `budgets` | Most triangles for each asset category |
 | `allowedHosts` | Extra addresses the hub answers to |
+| `reviews`, `feedback`, `rules`, `sounds` | Where these are kept, for a project that has its own places for them |
+| `lists` | A folder of JSON lists of assets, for a project whose scripts write them. Each entry is what an `asset.json` holds, with paths from the project folder. |
+| `mockupsWait` | Off: mockups are there to look at and do not wait for your approval |
+| `startDocument` | The document a newcomer should read first |
+| `unit` | What one unit in a model is called. `meter` shows sizes in meters and centimeters. |
+| `colors` | The color around the page on a phone, in light and in dark |
 
 ## Before you turn agents on
 
@@ -142,9 +152,36 @@ The hub listens on your computer only, and other websites cannot read from it or
 - **Mockups and your UI kit are code.** They run on the hub's own page, so only put in files you trust.
 - **From your phone.** The hub has no password. If you share it over a private network such as Tailscale, use `tailscale serve`, add the address to `allowedHosts`, and remember that anyone on that network can then start agents.
 
+- **The Agents page reads Claude Code's own files.** For sessions opened in this folder it shows each subagent's name, model and last words. Nothing is copied or sent anywhere.
+
 ## Changing the hub
 
 `npm run check` checks the controls, types and build. The pages are React in `hub/src`, and the server is plain Node in `hub/server`. Both restart by themselves when you change them.
+
+What only your project needs goes in two folders, and every other file stays the same as here:
+
+| Folder | What goes in it |
+| --- | --- |
+| `hub/src/own/` | Your own pages, where old addresses lead now, and the colors |
+| `hub/server/own/` | What those pages ask the server for, and your own source of sounds, screens, agents or builds |
+
+The first lines of `index.jsx` and `index.mjs` in there say what you can add.
+
+### Keeping up with this project
+
+A hub you added to a project is a copy. To see what changed since, get the newest version here and ask:
+
+```bash
+git pull
+```
+
+```bash
+npm run compare -- ../my-game
+```
+
+It lists what is older there, what is missing, and what somebody changed there. Add `--update` to bring over everything that is older or missing. A file that was changed there is never touched: bring that change here if every project should have it, or move it into an own folder. Then run `npm install` and `npm run build` in its hub folder.
+
+A project that does without a file names it in its `hub.config.json`, as in `"without": ["tools/blender.mjs"]`.
 
 ## License
 

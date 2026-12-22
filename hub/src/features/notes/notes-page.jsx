@@ -10,11 +10,11 @@ import {SearchInput} from '@/components/search-input'
 import {NoteActions, NoteBody, shotUrl} from '@/features/review/notes'
 import {matches} from '@/lib/format'
 
-const types = {asset: 'Assets', mockup: 'Mockups', playground: 'UI playground', gone: 'Removed files'}
+const types = {asset: 'Assets', mockup: 'Mockups', playground: 'UI playground', page: 'Pages', gone: 'Removed files'}
 
-// Every note on every asset, mockup and screen, newest first.
-export function Feedback() {
-  const {reviews} = useReview()
+// Every note on every asset, mockup, screen and page, newest first.
+export function NotesPage() {
+  const {reviews, files} = useReview()
   const [state, setState] = useState('Open'), [type, setType] = useState('all'), [query, setQuery] = useState('')
   const notes = useMemo(() => Object.entries(reviews).flatMap(([id, r]) => r.notes.map(note => ({id, name: r.name, type: r.type, url: r.url, note})))
     .toSorted((a, b) => (b.note.fixed?.at || b.note.at).localeCompare(a.note.fixed?.at || a.note.at)), [reviews])
@@ -24,9 +24,9 @@ export function Feedback() {
   const clear = state === 'Open' && !query && !inType.some(n => n.note.state === 'Open')
   const link = n => n.url && n.url + (n.type === 'asset' ? '/' : '#') + n.note.number
   return <>
-    <TopBar crumbs={[['Review'], ['Feedback']]}/>
+    <TopBar crumbs={[['Review'], ['Notes']]}/>
     <PageBody className="max-w-4xl">
-      <PageHeader title="Feedback" description="Agents read the same notes in Planning/feedback/notes.md. When one comes up twice, make it a rule."/>
+      <PageHeader title="Notes" description={'Agents read the same notes in ' + files.notes + '. When one comes up twice, make it a rule.'}/>
       <Toolbar>
         <SearchInput label="Search notes" value={query} onChange={setQuery}/>
         <Segmented label="Notes" value={state} onChange={setState} items={[{id: 'Open', label: 'Open', count: count('Open')}, {id: 'Fixed', label: 'Fixed', count: count('Fixed')}, {id: 'All', label: 'All'}]}/>

@@ -18,7 +18,7 @@ export const whereOf = note => [
   note.marks?.length > 0 && plural(note.marks.length, 'mark'),
 ].filter(Boolean)
 
-// Everything one note can do. Used beside the work and on the Feedback page.
+// Everything one note can do. Used beside the work and on the Notes page.
 export function NoteActions({id, name, note}) {
   const {send} = useReview()
   const [ask, setAsk] = useState(null)

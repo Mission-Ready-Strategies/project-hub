@@ -21,6 +21,16 @@ export const types = {
   '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
 }
 
+// The end of a file that keeps growing, in whole lines.
+export function readEnd(file, bytes) {
+  const s = fs.statSync(file), start = Math.max(0, s.size - bytes), buffer = Buffer.alloc(s.size - start), fd = fs.openSync(file, 'r')
+  try { fs.readSync(fd, buffer, 0, buffer.length, start) } finally { fs.closeSync(fd) }
+  const lines = buffer.toString('utf8').replace(/\x1b\[[0-?]*[ -/]*[@-~]|\r/g, '').split('\n')
+  if (start) lines.shift()
+  while (lines.length && !lines.at(-1).trim()) lines.pop()
+  return {lines, updated: s.mtimeMs}
+}
+
 // Writes go to a temporary file first, so a reader never sees half a file.
 export function write(file, body) {
   fs.mkdirSync(path.dirname(file), {recursive: true})

@@ -150,5 +150,50 @@
       }
     ],
     "lastNote": 1
+  },
+  "store-ad-1": {
+    "notes": [],
+    "digest": "ea11d87a8dc0254c80085993ca9b7584b6521ea59aa6b40d7e2b628b5b10ea71",
+    "status": "Ready for review",
+    "revision": 1,
+    "updatedAt": "2026-12-22T22:16:53.641Z",
+    "history": [
+      {
+        "at": "2026-12-22T22:16:53.641Z",
+        "action": "added",
+        "status": "Ready for review",
+        "revision": 1
+      }
+    ]
+  },
+  "store-icon": {
+    "notes": [],
+    "digest": "ab821560d6940fb6c0cb42f901b2f59929bd1701f96d5e7ddf48f2be0e84a7cf",
+    "status": "Ready for review",
+    "revision": 1,
+    "updatedAt": "2026-12-22T22:16:53.642Z",
+    "history": [
+      {
+        "at": "2026-12-22T22:16:53.642Z",
+        "action": "added",
+        "status": "Ready for review",
+        "revision": 1
+      }
+    ]
+  },
+  "store-thumb-1": {
+    "notes": [],
+    "digest": "6b6be31aed505982a8d6bbc1d6985fbcb2d9c22c9a0cbc7affc06a7fe12c9ec6",
+    "status": "Ready for review",
+    "revision": 1,
+    "updatedAt": "2026-12-22T22:16:53.642Z",
+    "history": [
+      {
+        "at": "2026-12-22T22:16:53.642Z",
+        "action": "added",
+        "status": "Ready for review",
+        "revision": 1
+      }
+    ]
   }
 }

@@ -1,5 +1,6 @@
 import {useEffect, useImperativeHandle, useRef, useState} from 'react'
 import {Eye, EyeOff, Grid3x3, History, ListTree, Pause, PencilRuler, Play, Rotate3d, Triangle, View} from 'lucide-react'
+import {useReview} from '@/app/review'
 import {Button} from '@/components/ui/button'
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
 import {Spinner} from '@/components/ui/spinner'
@@ -33,6 +34,7 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
   const box = useRef(), viewer = useRef(), flags = useRef(new Map())
   const [state, setState] = useState({loading: true}), [turned, setTurned] = useState(false)
   const [panel, setPanel] = useState(false), [hidden, setHidden] = useState(() => new Set())
+  const {unit} = useReview()
   const [wire, setWire] = useState(false), [grid, setGrid] = useState(false), [cell, setCell] = useState(null)
   const [old, setOld] = useState(false), [clip, setClip] = useState('0'), [playing, setPlaying] = useState(false)
   const url = old && before ? before : file.url, info = state.info
@@ -129,7 +131,7 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
       <Tool label="Start view" icon={Rotate3d} onClick={() => { setTurned(true); viewer.current.look('corner') }}/>
       <Tool label="Parts (P)" icon={ListTree} active={panel} onClick={() => setPanel(v => !v)}/>
       <Tool label="Triangles (W)" icon={Triangle} active={wire} onClick={() => setWire(v => !v)}/>
-      <Tool label={grid && cell ? 'Grid, ' + (cell < 1 ? '10 centimeter' : cell + ' meter') + ' squares' : 'Grid'} icon={Grid3x3} active={grid} onClick={() => setGrid(v => !v)}/>
+      <Tool label={grid && cell ? 'Grid, ' + (cell < 1 && unit === 'meter' ? '10 centimeter' : cell + ' ' + unit) + ' squares' : 'Grid'} icon={Grid3x3} active={grid} onClick={() => setGrid(v => !v)}/>
       {before && <Tool label="The version before (B)" icon={History} active={old} onClick={() => { onShow(null); setOld(v => !v) }}/>}
     </ViewerToolbar>}
   </div>

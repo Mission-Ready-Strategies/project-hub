@@ -5,8 +5,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {spawn} from 'node:child_process'
 import {config, local, root} from './config.mjs'
-import {alive, HubError, inside, need, readJson, rel, text, writeJson, booted} from './files.mjs'
+import {alive, HubError, inside, need, readEnd, readJson, rel, text, writeJson, booted} from './files.mjs'
 import {briefFile, briefRevision, briefs, makeBrief, makers, readBrief, setBrief} from './briefs.mjs'
+import {subjects} from './catalog.mjs'
+import {claudeRun, claudeRuns, claudeSaid} from './claude-runs.mjs'
+import {mine} from './own.mjs'
 import {act, reviews} from './reviews.mjs'
 import {codexSessions, usage} from './usage.mjs'
 
@@ -18,14 +21,9 @@ const queue = () => ({on: false, limit: null, ...readJson(stateFile, {})})
 const limit = () => queue().limit || config().agents.limit
 
 function tail(file, bytes = 48 * 1024, lines = 60) {
-  const s = fs.statSync(file, {throwIfNoEntry: false})
-  if (!s?.isFile()) return null
-  const start = Math.max(0, s.size - bytes), buffer = Buffer.alloc(s.size - start), fd = fs.openSync(file, 'r')
-  try { fs.readSync(fd, buffer, 0, buffer.length, start) } finally { fs.closeSync(fd) }
-  const all = buffer.toString('utf8').split('\n')
-  if (start) all.shift()
-  while (all.length && !all.at(-1).trim()) all.pop()
-  return {lines: all.slice(-lines).map(l => l.length > 500 ? l.slice(0, 500) + '…' : l), updated: s.mtimeMs}
+  if (!file || !fs.statSync(file, {throwIfNoEntry: false})?.isFile()) return null
+  const end = readEnd(file, bytes)
+  return {lines: end.lines.slice(-lines).map(l => l.length > 500 ? l.slice(0, 500) + '…' : l), updated: end.updated}
 }
 
 // A run counts as running only while its process lives and started after this computer did.
@@ -46,9 +44,11 @@ function usual(past, brief) {
   return {low: at(.15), middle: at(.5), high: at(.85), from: list.length}
 }
 
+// A document opens on the Documents page, anything else as plain text.
 function link(file) {
   if (!file || !fs.existsSync(file)) return null
-  return {file: rel(file), url: '/api/agents/file?path=' + encodeURIComponent(rel(file))}
+  const doc = rel(file).match(/^Planning\/Documents\/([\w-]+)\.md$/)
+  return {file: rel(file), url: doc ? '/documents/' + doc[1] : '/api/agents/file?path=' + encodeURIComponent(rel(file))}
 }
 const runner = agent => config().agents[agent]
 
@@ -64,37 +64,38 @@ function fromBrief(brief, past) {
   }
 }
 
-// Agents the hub did not start: Claude subagents logged by the hook in
-// .claude/settings.json, and anything added with `tools/hub.mjs agent add`.
-function claudeLatest(file) {
-  const end = tail(file, 200 * 1024, 400)
-  for (const line of end?.lines.toReversed() || []) {
-    try {
-      const said = [].concat(JSON.parse(line).message?.content || []).find(c => c.type === 'text' && c.text?.trim())
-      if (said) return {text: said.text.trim(), updated: end.updated}
-    } catch {}
-  }
-  return end && {text: null, updated: end.updated}
-}
-function otherAgents() {
-  if (!fs.existsSync(others)) return []
+// Agents somebody wrote down: with `tools/hub.mjs agent add`, or in a list of the
+// project's own. A process id or a Claude run id says whether it still works, so
+// a row nobody updated does not claim it does.
+function writtenDown() {
   const out = []
-  for (const name of fs.readdirSync(others).filter(n => n.endsWith('.json'))) {
+  for (const name of fs.existsSync(others) ? fs.readdirSync(others).filter(n => n.endsWith('.json')) : []) {
     const file = path.join(others, name)
     let a
     try { a = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { continue }
+    // Claude's own files say this now (claude-runs.mjs).
+    if (a.source === 'session') { fs.rmSync(file, {force: true}); continue }
     const quiet = Date.now() - fs.statSync(file).mtimeMs
     if (a.status !== 'running' && quiet > 7 * 864e5) { fs.rmSync(file, {force: true}); continue }
-    let latest = a.latest || null
-    if (a.status === 'running' && a.source === 'session') {
-      const now = a.transcript ? claudeLatest(a.transcript) : null
-      latest = now?.text || latest
-      // Its session closed without saying so.
-      if (now ? Date.now() - now.updated > 30 * 60e3 : quiet > 3 * 3600e3) a.status = 'stopped'
-    }
-    out.push({...a, transcript: undefined, who: makers[a.agent] || a.who || 'Claude', latest: latest?.slice(0, 1200) || null, tail: null})
+    if (a.status === 'running' && !a.pid && !a.run && quiet > 12 * 3600e3) a.status = 'stopped'
+    out.push(a)
   }
-  return out
+  return [...out, ...mine.agents()]
+}
+function withFacts(a) {
+  const run = claudeRun(a.run), working = a.pid ? alive(a.pid) : run ? run.live : null, log = a.log && inside(a.log), end = tail(log)
+  let {status, started} = a
+  if (status === 'running' && working === false) status = 'review'
+  // It was given more to do after somebody ticked it off.
+  const again = !!run?.live && status !== 'running'
+  if (again) { status = 'running'; started = null }
+  const last = Math.max(run && !run.live ? run.seen : 0, end && !working ? end.updated : 0)
+  return {
+    ...a, source: a.source || 'manual', status, started, who: a.who || makers[a.agent] || 'Claude', model: a.model || run?.model || '', effort: a.effort || (a.model ? '' : run?.effort) || '',
+    ended: status === 'running' ? null : a.ended || (last > (started || 0) ? last : null), seen: run?.live ? run.seen : null,
+    latest: (a.latest || (run && claudeSaid(run)) || '').slice(0, 1200) || null, tail: end?.lines || null, updated: end?.updated || null,
+    brief: link(a.brief && inside(a.brief)), report: link(a.report && inside(a.report)), log: link(log),
+  }
 }
 
 export function agents() {
@@ -102,10 +103,19 @@ export function agents() {
   const known = new Set(past.map(r => r.thread))
   const list = briefs()
   for (const b of list) known.add(readJson(runFile(b.id), null)?.thread)
+  const rows = writtenDown(), loose = claudeRuns(new Set(rows.map(a => a.run).filter(Boolean)))
+  // A run whose id nobody wrote down is the one that began as its row was written.
+  for (const a of rows) if (a.agent === 'claude' && a.status === 'running' && !a.run && !a.pid && a.started) {
+    const near = loose.filter(r => Math.abs(r.started - a.started) < 5 * 60e3)
+      .sort((x, y) => (y.name === a.name) - (x.name === a.name) || Math.abs(x.started - a.started) - Math.abs(y.started - a.started))[0]
+    if (near) a.run = loose.splice(loose.indexOf(near), 1)[0].run
+  }
+  const written = rows.map(withFacts)
+  for (const a of written) known.add(a.thread)
   return {
     now: Date.now(), queue: {on: queue().on, limit: limit()}, usage: usage(past),
     makers: Object.fromEntries(Object.keys(makers).map(id => [id, {label: makers[id], model: runner(id).model, effort: runner(id).effort}])),
-    agents: [...list.map(b => fromBrief(b, past)), ...otherAgents(), ...codexSessions(root, known)],
+    agents: [...list.map(b => fromBrief(b, past)), ...written, ...loose, ...codexSessions(root, known)],
   }
 }
 
@@ -179,17 +189,20 @@ export function record(a) {
   const id = text(a.id, 60).replace(/[^\w-]/g, '-') || 'agent-' + Date.now().toString(36)
   const file = path.join(others, id + '.json'), old = readJson(file, null)
   need(old || text(a.name), 'Give the agent a name')
+  need(!a.pid || Number.isInteger(Number(a.pid)), 'A process id is a number')
+  need(!text(a.run) || claudeRun(text(a.run)), 'There is no Claude run with that id in this project')
   const status = a.status || old?.status || 'running'
   need(statuses.has(status), 'Status is one of ' + [...statuses].join(', '))
   const next = {source: 'manual', agent: 'claude', started: Date.now(), ...old, id, status,
     ...(text(a.name) && {name: text(a.name)}), ...(makers[a.agent] && {agent: a.agent}), ...(text(a.model) && {model: text(a.model, 60)}),
-    ...(text(a.effort) && {effort: text(a.effort, 20)}), ...(text(a.latest, 1200) && {latest: text(a.latest, 1200)})}
+    ...(text(a.effort) && {effort: text(a.effort, 20)}), ...(text(a.latest, 1200) && {latest: text(a.latest, 1200)}), ...(text(a.note, 600) && {note: text(a.note, 600)}),
+    ...(a.pid && {pid: Number(a.pid)}), ...(text(a.run) && {run: text(a.run)}), ...(text(a.brief, 300) && {brief: text(a.brief, 300)}), ...(text(a.log, 300) && {log: text(a.log, 300)})}
   if (status === 'running') delete next.ended
   else next.ended = old?.ended || Date.now()
   writeJson(file, next)
   return next
 }
-const statuses = new Set(['running', 'done', 'failed', 'stopped', 'queued'])
+const statuses = new Set(['running', 'done', 'failed', 'stopped', 'queued', 'paused'])
 
 // Only briefs, reports, logs and other project text open from the Agents page.
 export function agentFile(file) {
@@ -200,8 +213,8 @@ export const agentLog = id => briefFile(id) && fs.existsSync(path.join(runs, id 
 
 // The prompt for a brief about an asset: its open notes, with the pictures.
 export function draft(id) {
-  const record = reviews()[id]
-  need(record, 'Nothing here is called ' + id, 404)
+  const record = reviews()[id] || {notes: [], name: subjects().get(id)?.name}
+  need(record.name, 'Nothing here is called ' + id, 404)
   const open = record.notes.filter(n => n.state === 'Open')
   return {
     title: open.length ? 'Fix the notes on ' + record.name : 'Work on ' + record.name, asset: id,

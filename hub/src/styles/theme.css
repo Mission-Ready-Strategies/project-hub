@@ -1,94 +1,13 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
+@import "../own/palette.css";
 @source "../";
 
 @custom-variant dark (&:is(.dark *));
 
 @font-face{font-family:Inter;src:url(/inter.woff2) format('woff2');font-weight:100 900;font-display:optional}
 
-/* The palette of a marked-up proof: ink on white paper, and one vermilion that
-   only ever means a person's mark. Change these to fit your project. */
-:root {
-  --radius: 6px;
-  --background: #ffffff;
-  --foreground: #1c2430;
-  --card: #ffffff;
-  --card-foreground: #1c2430;
-  --popover: #ffffff;
-  --popover-foreground: #1c2430;
-  --primary: #1c2430;
-  --primary-foreground: #ffffff;
-  --secondary: #eceef2;
-  --secondary-foreground: #1c2430;
-  --muted: #f4f5f7;
-  --muted-foreground: #565f6d;
-  --accent: #e9ecf1;
-  --accent-foreground: #1c2430;
-  --destructive: #a8281b;
-  --border: #dadee5;
-  --input: #858e9b;
-  --ring: #2b6cb0;
-  --selected: #dee8f3;
-  --selected-foreground: #143a60;
-  --stage: #e4e7ec;
-  --positive: #1d6b45;
-  --warning: #855000;
-  --info: #1f5f99;
-  --mark: #d63d26;
-  --sidebar: #f4f5f7;
-  --sidebar-foreground: #333d4b;
-  --sidebar-primary: #1c2430;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e4e8ee;
-  --sidebar-accent-foreground: #1c2430;
-  --sidebar-border: #dadee5;
-  --sidebar-ring: #2b6cb0;
-  --sheet: #1c2430;
-  --sheet-foreground: #eef1f5;
-  --sheet-muted: #aab4c2;
-  --device: #0e1218;
-}
-
-.dark {
-  --background: #14181f;
-  --foreground: #e6e9ee;
-  --card: #1a1f28;
-  --card-foreground: #e6e9ee;
-  --popover: #1e242e;
-  --popover-foreground: #e6e9ee;
-  --primary: #e6e9ee;
-  --primary-foreground: #14181f;
-  --secondary: #262d38;
-  --secondary-foreground: #e6e9ee;
-  --muted: #1d232c;
-  --muted-foreground: #a4adba;
-  --accent: #29313d;
-  --accent-foreground: #e6e9ee;
-  --destructive: #f2897c;
-  --border: #2f3745;
-  --input: #707b8b;
-  --ring: #8dbbe9;
-  --selected: #24394f;
-  --selected-foreground: #d6e7f8;
-  --stage: #0c0f14;
-  --positive: #7cca9e;
-  --warning: #dfb063;
-  --info: #8fbeed;
-  --mark: #ff6e52;
-  --sidebar: #10141a;
-  --sidebar-foreground: #c4cbd6;
-  --sidebar-primary: #e6e9ee;
-  --sidebar-primary-foreground: #14181f;
-  --sidebar-accent: #252c37;
-  --sidebar-accent-foreground: #e6e9ee;
-  --sidebar-border: #262d38;
-  --sidebar-ring: #8dbbe9;
-  --sheet: #0c0f14;
-  --sheet-foreground: #e6e9ee;
-  --sheet-muted: #a4adba;
-  --device: #05070a;
-}
-
+/* The colors are the project's own: ../own/palette.css. */
 @theme inline {
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: Inter, system-ui, sans-serif;
@@ -239,7 +158,9 @@ html, body { background: var(--background); }
   [data-slot="command-item"] .truncate { white-space: normal; overflow: visible; }
   [data-slot="command-item"] .ml-auto { flex-shrink: 0; }
   .hub-bar > button svg { width: 1.5rem; height: 1.5rem; }
-  .hub-page article a { display: inline-block; max-width: 100%; padding-block: .6rem; vertical-align: middle; }
+  /* The room for a thumb around a link in a sentence does not push its line apart. */
+  .hub-page article a { display: inline-block; max-width: 100%; padding-block: .6rem; }
+  .hub-page article :is(p, li) a { margin-block: -.6rem; }
   [data-slot="sidebar-rail"] { display: none; }
   [data-slot="sidebar-menu"], [data-slot="tiles"], [cmdk-group-items] { gap: .5rem; }
   [cmdk-group-items] { display: grid; }

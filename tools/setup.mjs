@@ -37,9 +37,11 @@ const itemHash = i => hash(JSON.stringify([i.title, i.kind, i.notes || '']))
 const noteHash = n => hash(JSON.stringify([n.number, n.at, n.text]))
 // Files that only make sense together stay or go together.
 const pieces = {
-  Toolbox: {subject: 'toolbox', files: ['assets/toolbox/asset.json', 'assets/toolbox/build.py', 'assets/toolbox/preview.png', 'assets/toolbox/toolbox-closed.glb', 'assets/toolbox/toolbox-open.glb']},
-  'UI playground': {subject: 'ui-playground', files: ['Design/ui/index.html', 'Design/ui/kit.css', 'Design/ui/kit.js', 'Design/ui/settings.json', 'Design/ui/workbench.jpg']},
-  'Job board mockup': {subject: 'mockup/job-board.html', files: ['Planning/mockups/job-board.html']},
+  Toolbox: {subjects: ['toolbox'], files: ['assets/toolbox/asset.json', 'assets/toolbox/build.py', 'assets/toolbox/preview.png', 'assets/toolbox/toolbox-closed.glb', 'assets/toolbox/toolbox-open.glb']},
+  'Store art': {subjects: ['store-icon', 'store-thumb-1', 'store-ad-1'], files: ['asset.json', 'icon.jpg', 'thumbnail-1.jpg', 'ad-1.jpg'].map(f => 'assets/store/' + f)},
+  Sounds: {files: ['sounds.json', 'workshop/door-bell.wav', 'workshop/drawer-1.wav', 'workshop/drawer-2.wav', 'workshop/lamp-hum.wav', 'screens/tap.wav', 'screens/paid.wav'].map(f => 'sounds/' + f)},
+  'UI playground': {subjects: ['ui-playground'], files: ['Design/ui/index.html', 'Design/ui/kit.css', 'Design/ui/kit.js', 'Design/ui/settings.json', 'Design/ui/workbench.jpg']},
+  'Job board mockup': {subjects: ['mockup/job-board.html'], files: ['Planning/mockups/job-board.html']},
   'Design document': {files: ['Planning/Documents/game-design.md']},
   'Desk lamp brief': {files: ['Planning/briefs/001-desk-lamp.md']},
   'Job board brief': {files: ['Planning/briefs/002-job-board-empty.md']},
@@ -58,18 +60,20 @@ const sample = readJson(sampleFile, {files: {}, items: {}, notes: []})
 const hasSample = () => Object.keys(sample.files).some(f => fs.existsSync(at(f)))
 function clearSample() {
   const kept = [], reviews = readJson(at('Planning/reviews.json'), {}), project = readJson(at('Planning/project.json'), {})
-  for (const [name, {files, subject}] of Object.entries(pieces)) {
+  for (const [name, {files, subjects = []}] of Object.entries(pieces)) {
     const there = files.filter(f => fs.existsSync(at(f)))
     if (!there.length) continue
     if (there.some(f => fileHash(at(f)) !== sample.files[f])) { kept.push(name); continue }
     for (const f of there) fs.rmSync(at(f))
-    if (name === 'Toolbox' && !fs.readdirSync(at('assets/toolbox')).length) fs.rmdirSync(at('assets/toolbox'))
-    const record = reviews[subject]
-    if (!record) continue
-    const mine = record.notes.filter(n => !sample.notes.includes(noteHash(n)))
-    for (const n of record.notes) if (!mine.includes(n) && /^Planning\/feedback\/shots\/[\w-]+\.(jpg|png)$/.test(n.shot || '')) fs.rmSync(at(n.shot), {force: true})
-    if (mine.length) reviews[subject] = {...record, notes: mine}
-    else delete reviews[subject]
+    for (const folder of ['assets/toolbox', 'assets/store', 'sounds/workshop', 'sounds/screens', 'sounds']) if (fs.existsSync(at(folder)) && !fs.readdirSync(at(folder)).length) fs.rmdirSync(at(folder))
+    for (const subject of subjects) {
+      const record = reviews[subject]
+      if (!record) continue
+      const mine = record.notes.filter(n => !sample.notes.includes(noteHash(n)))
+      for (const n of record.notes) if (!mine.includes(n) && /^Planning\/feedback\/shots\/[\w-]+\.(jpg|png)$/.test(n.shot || '')) fs.rmSync(at(n.shot), {force: true})
+      if (mine.length) reviews[subject] = {...record, notes: mine}
+      else delete reviews[subject]
+    }
   }
   let items = project.items || []
   const shipped = i => sample.items[i.id] === itemHash(i)
@@ -113,7 +117,7 @@ function addTo(folder) {
   if (!inside || !inside.startsWith('..') && !path.isAbsolute(inside)) stop('Choose a folder outside this one.')
   const plan = [], walk = (from, to = from) => {
     if (fs.statSync(path.join(root, from)).isDirectory()) {
-      for (const name of fs.readdirSync(path.join(root, from))) if (!['dist', 'node_modules', '.DS_Store'].includes(name)) walk(path.join(from, name), path.join(to, name))
+      for (const name of fs.readdirSync(path.join(root, from))) if (!['dist', 'node_modules', '.DS_Store', 'setup.mjs', 'sample.json', 'compare.mjs'].includes(name)) walk(path.join(from, name), path.join(to, name))
     } else plan.push([from, to])
   }
   // The hub's packages live in hub/, so they never mix with the project's own.
@@ -142,7 +146,7 @@ function addTo(folder) {
   add('AGENTS.md', 'Planning/hub-guide.md', 'Add this line to your AGENTS.md: "Read Planning/hub-guide.md before you start."')
   if (!fs.existsSync(path.join(folder, 'CLAUDE.md'))) fs.writeFileSync(path.join(folder, 'CLAUDE.md'), '@AGENTS.md\n')
   else later.push('Add this line to your CLAUDE.md: @' + (fs.existsSync(path.join(folder, 'Planning/hub-guide.md')) ? 'Planning/hub-guide.md' : 'AGENTS.md'))
-  add('.claude/settings.json', 'Planning/hub-claude-settings.json', 'Copy the permissions and hooks from Planning/hub-claude-settings.json into your .claude/settings.json, then delete that file.')
+  add('.claude/settings.json', 'Planning/hub-claude-settings.json', 'Copy the permissions from Planning/hub-claude-settings.json into your .claude/settings.json, then delete that file.')
   const ignore = path.join(folder, '.gitignore'), had = fs.existsSync(ignore) ? fs.readFileSync(ignore, 'utf8') : ''
   const missing = ['.hub/', 'hub/dist/', 'node_modules/'].filter(l => !had.split(/\r?\n/).includes(l))
   if (missing.length) fs.writeFileSync(ignore, had + (had && !had.endsWith('\n') ? '\n' : '') + missing.join('\n') + '\n')

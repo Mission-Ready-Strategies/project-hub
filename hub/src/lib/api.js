@@ -2,7 +2,7 @@
 export async function getJson(url, options) {
   let response
   try {
-    response = await fetch(url, {cache: 'no-store', ...options})
+    response = await fetch(url, {cache: 'no-cache', ...options})
   } catch {
     throw Error('The hub is not responding. Check that it is running.')
   }

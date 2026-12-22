@@ -1,0 +1,5 @@
+[
+  {"id": "store-icon", "name": "Icon, Toolbox", "category": "Store page", "description": "The square people see in search.", "file": "icon.jpg"},
+  {"id": "store-thumb-1", "name": "Thumbnail 1, The workbench", "category": "Store page", "description": "First picture on the store page.", "file": "thumbnail-1.jpg"},
+  {"id": "store-ad-1", "name": "Ad picture, Open for business", "category": "Store page", "description": "For the paid ads.", "file": "ad-1.jpg"}
+]

@@ -91,9 +91,10 @@ function Library({current, shown, filter, setFilter, query, setQuery, className}
 }
 
 function Measurements({asset, info}) {
+  const {unit} = useReview()
   if (!info) return null
   const over = asset.budget && info.triangles > asset.budget
-  const long = n => n < 1 ? Math.round(n * 1000) / 10 + ' cm' : n.toFixed(2) + ' m'
+  const long = n => unit !== 'meter' ? (n < 10 ? n.toFixed(1) : Math.round(n)) + ' ' + unit + 's' : n < 1 ? Math.round(n * 1000) / 10 + ' cm' : n.toFixed(2) + ' m'
   return <Facts className="text-xs text-muted-foreground tabular-nums" items={[
     asset.budget
       ? <span className={cn('inline-flex items-center gap-1', over && 'font-medium text-destructive')}>{over ? <TriangleAlert className="size-3.5" aria-hidden/> : <CircleCheck className="size-3.5 text-positive" aria-hidden/>}

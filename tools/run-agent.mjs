@@ -30,7 +30,7 @@ function save(now) {
 const prompt = [
   'You are working in this project folder on one brief. Other agents may be working here at the same time.',
   '',
-  'Before you start, read AGENTS.md, Planning/rules.md and the open notes in Planning/feedback/notes.md. Follow every rule that applies.',
+  'Before you start, read AGENTS.md, ' + config().rules + ' and the open notes in ' + config().feedback + '/notes.md. Follow every rule that applies.',
   'Touch only the files this brief needs. Leave hub/ and tools/ alone unless the brief is about them.',
   'Look at your own result before you report. End with a short, plain report: what you built or changed, the rules that applied (R1, R2 and so on) and how you met them, and anything that is not right yet.',
   '', `Brief ${id}: ${brief.title}`, '', brief.body,

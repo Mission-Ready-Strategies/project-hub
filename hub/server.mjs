@@ -4,32 +4,37 @@
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
+import {createHash} from 'node:crypto'
+import {gzipSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
 import {agentAct, agentFile, agentLog, agents, draft, tick} from './server/agents.mjs'
 import {buildAct, builds, takeAsked} from './server/builds.mjs'
-import {assetFile, assets, mockupFile, mockups, publicAsset} from './server/catalog.mjs'
+import {assetFile, assets, mockupFile, mockupName, mockups, publicAsset} from './server/catalog.mjs'
 import {config, root} from './server/config.mjs'
 import {HubError, types, writeJson} from './server/files.mjs'
 import {buildLog, hubFile} from './server/line.mjs'
+import {mine} from './server/own.mjs'
 import {kitFile, playground} from './server/playground.mjs'
 import {documentImage, project, saveProject} from './server/project.mjs'
 import {watchServer} from './server/restart.mjs'
-import {act, approveMany, beforeFile, refresh, reviews} from './server/reviews.mjs'
+import {act, approveMany, beforeFile, refresh, reviews, shots} from './server/reviews.mjs'
 import {rules, saveRule} from './server/rules.mjs'
+import {sound, sounds} from './server/sounds.mjs'
 
 const hub = path.dirname(fileURLToPath(import.meta.url))
 const port = Number(process.env.PORT || config().port)
 const at = file => path.join(hub, file)
 const fingerprint = file => Math.round(fs.statSync(file, {throwIfNoEntry: false})?.mtimeMs || 0).toString(36)
 const built = () => fingerprint(at('dist/app.js')) + fingerprint(at('dist/app.css'))
-const pages = new Set(['', 'agents', 'builds', 'tracker', 'milestones', 'goals', 'assets', 'feedback', 'playground', 'mockups', 'documents', 'rules'])
+const pages = new Set(['', 'agents', 'builds', 'tracker', 'milestones', 'goals', 'assets', 'store-art', 'sounds', 'notes', 'feedback', 'playground', 'mockups', 'documents', 'rules', ...mine.pages])
 
-const about = () => { const {name, tagline, reviewer, lead, auditFirst} = config(); return {name, tagline, reviewer, lead, auditFirst, built: built()} }
-const review = () => { const records = reviews(), {list, problems} = assets(); return {...about(), assets: list.map(publicAsset), mockups: mockups().map(({local, ...m}) => m), reviews: records, problems} }
+const about = () => { const {name, tagline, reviewer, lead, auditFirst, unit, feedback, rules} = config(); return {name, tagline, reviewer, lead, auditFirst, unit, files: {notes: feedback + '/notes.md', rules}, built: built()} }
+const review = () => { const records = reviews(), {list, problems} = assets(); return {...about(), assets: list.map(publicAsset), mockups: mockups().map(({local, ...m}) => ({...m, name: mockupName(m.file)})), reviews: records, problems} }
 
+const manifest = () => ({name: config().name, short_name: config().name, start_url: '/', scope: '/', display: 'standalone', background_color: config().colors.dark, theme_color: config().colors.dark,
+  icons: [180, 192, 512].map(n => ({src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png'}))})
 const get = {
-  '/site.webmanifest': () => ({name: config().name, short_name: config().name, start_url: '/', scope: '/', display: 'standalone', background_color: '#161c25', theme_color: '#1c2430',
-    icons: [180, 192, 512].map(n => ({src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png'}))}),
+  '/site.webmanifest': manifest,
   '/api/config': about,
   '/api/review': review,
   '/api/project': project,
@@ -38,6 +43,8 @@ const get = {
   '/api/agents/draft': query => draft(query.get('id')),
   '/api/builds': builds,
   '/api/playground': playground,
+  '/api/sounds': sounds,
+  ...mine.get,
 }
 const post = {
   '/api/project': saveProject,
@@ -45,6 +52,7 @@ const post = {
   '/api/agents': agentAct,
   '/api/builds': buildAct,
   '/api/approve': body => ({...approveMany(body.items, body.by), ...review()}),
+  ...mine.post,
 }
 
 async function body(req) {
@@ -60,23 +68,26 @@ async function body(req) {
 
 // Where a file URL points on disk, or null.
 function local(p, query) {
+  const own = mine.file(p)
+  if (own) return own
   const [first, ...rest] = p.slice(1).split('/')
   const tail = rest.join('/')
   if (first === 'files') return assetFile(rest[0], rest[1] || '')
   if (first === 'before' && rest.length > 1) return beforeFile(rest.slice(0, -1).join('/'), rest.at(-1).replace(/\..*$/, ''))
   if (first === 'mockup-files') return mockupFile(tail)
   if (first === 'ui' && rest[0] === 'live') return kitFile(rest.slice(1).join('/'))
-  if (first === 'shots') return /^[\w-]+\.(jpg|png)$/.test(tail) ? path.join(root, 'Planning/feedback/shots', tail) : null
+  if (first === 'shots') return /^[\w-]+\.(jpg|png)$/.test(tail) ? path.join(shots, tail) : null
   if (first === 'dist' && /^app\.(js|css)$/.test(tail)) return at('dist/' + tail)
   if (!rest.length && /^[\w-]+\.(svg|png|woff2|txt)$/.test(first)) return at('public/' + first)
   if (p === '/api/document-image') return documentImage(query.get('path'))
   return null
 }
 
+// file: a path, or {data, type} for bytes that are not a file here.
 function send(req, res, file, headers = {}) {
-  const s = file && fs.statSync(file, {throwIfNoEntry: false})
-  if (!s?.isFile()) throw new HubError(404, 'Not found')
-  headers = {'content-type': types[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes', ...headers}
+  const s = file?.data ? {size: file.data.length} : file && fs.statSync(file, {throwIfNoEntry: false})
+  if (!s || s.isFile && !s.isFile()) throw new HubError(404, 'Not found')
+  headers = {'content-type': file.type || types[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes', ...headers}
   // Browsers ask for part of a video or a sound when someone skips through it.
   const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/)
   let start = 0, end = s.size - 1, code = 200
@@ -90,21 +101,28 @@ function send(req, res, file, headers = {}) {
   headers['content-length'] = s.size ? end - start + 1 : 0
   res.writeHead(code, headers)
   if (req.method === 'HEAD' || !s.size) return res.end()
+  if (file.data) return res.end(file.data.subarray(start, end + 1))
   fs.createReadStream(file, {start, end}).on('error', () => res.destroy()).pipe(res)
 }
 
 const clean = value => String(value).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c])
 function page(res) {
-  const html = fs.readFileSync(at('index.html'), 'utf8').replaceAll('{{name}}', clean(config().name))
+  const html = fs.readFileSync(at('index.html'), 'utf8').replaceAll('{{name}}', clean(config().name)).replace('{{light}}', clean(config().colors.light)).replace('{{dark}}', clean(config().colors.dark))
     .replace('/dist/app.js', '/dist/app.js?v=' + fingerprint(at('dist/app.js'))).replace('/dist/app.css', '/dist/app.css?v=' + fingerprint(at('dist/app.css')))
   res.writeHead(200, {'content-type': types['.html'], 'cache-control': 'no-store'})
   res.end(html)
 }
 
 const server = http.createServer(async (req, res) => {
+  // Open pages ask every few seconds. What they already have is not sent again, and
+  // the rest is packed: it may go to a phone.
   const reply = (value, code = 200) => {
-    res.writeHead(code, {'content-type': 'application/json', 'cache-control': 'no-store'})
-    res.end(JSON.stringify(value))
+    let out = Buffer.from(JSON.stringify(value))
+    const tag = '"' + createHash('sha1').update(out).digest('base64url') + '"', headers = {'content-type': 'application/json', 'cache-control': 'no-cache', etag: tag, vary: 'accept-encoding'}
+    if (code === 200 && req.method === 'GET' && req.headers['if-none-match'] === tag) { res.writeHead(304, headers); return res.end() }
+    if (out.length > 4000 && /\bgzip\b/.test(req.headers['accept-encoding'])) { out = gzipSync(out, {level: 3}); headers['content-encoding'] = 'gzip' }
+    res.writeHead(code, {...headers, 'content-length': out.length})
+    res.end(req.method === 'HEAD' ? undefined : out)
   }
   res.setHeader('x-content-type-options', 'nosniff')
   res.setHeader('referrer-policy', 'same-origin')
@@ -124,7 +142,8 @@ const server = http.createServer(async (req, res) => {
       throw new HubError(404, 'Not found')
     }
     if (!['GET', 'HEAD'].includes(req.method)) throw new HubError(405, 'Not allowed')
-    if (get[p]) return reply(get[p](url.searchParams))
+    if (get[p]) return reply(await get[p](url.searchParams))
+    if (p.startsWith('/api/sounds/')) return send(req, res, await sound(p.slice('/api/sounds/'.length)))
     // Briefs, reports and logs open as plain text.
     if (p === '/api/agents/file') return send(req, res, agentFile(url.searchParams.get('path')), {'content-type': types['.txt']})
     if (p === '/api/agents/log') return send(req, res, agentLog(url.searchParams.get('id')), {'content-type': types['.txt']})
@@ -147,6 +166,7 @@ server.on('error', e => {
 server.listen(port, '127.0.0.1', () => {
   console.log(`${config().name}: http://localhost:${port}`)
   watchServer(server, hub)
+  mine.start()
   writeJson(hubFile, {pid: process.pid, port})
   // The queue moves and new files are noticed even while no page is open.
   const beat = () => { try { tick(); refresh() } catch (e) { console.error(e.message) } }

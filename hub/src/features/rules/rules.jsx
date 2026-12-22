@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {Pencil, Plus, Trash2} from 'lucide-react'
+import {useReview} from '@/app/review'
 import {TopBar} from '@/app/top-bar'
 import {Tabs, TabsContent, TabsList, Tool} from '@/components/controls'
 import {PageBody, PageHeader, SectionHeader, Toolbar} from '@/components/page'
@@ -14,6 +15,7 @@ import {matches} from '@/lib/format'
 import {RuleDialog} from './rule-dialog'
 
 export function Rules() {
+  const {files} = useReview()
   const {data, error, act, take} = useLive('/api/rules', 8000)
   const [query, setQuery] = useState(''), [edit, setEdit] = useState(null), [retire, setRetire] = useState(null)
   return <>
@@ -23,7 +25,7 @@ export function Rules() {
       const shown = data.rules.filter(r => matches(['R' + r.number, r.title, r.body, r.group, r.from], query))
       return <PageBody className="max-w-4xl">
         <PageHeader title="Rules" description="Every agent reads these before it starts and names the ones it used in its report."><Button onClick={() => setEdit({})}><Plus/>New rule</Button></PageHeader>
-        <Tabs defaultValue="rules">
+        <Tabs defaultValue={data.rules.length || !data.agents ? 'rules' : 'agents'}>
           <div className="mb-6"><TabsList label="Rules" items={[{id: 'rules', label: 'Project rules', count: data.rules.length}, {id: 'agents', label: 'How agents work here'}]}/></div>
           <TabsContent value="rules">
             {data.rules.length > 6 && <Toolbar><SearchInput label="Search rules" value={query} onChange={setQuery}/></Toolbar>}
@@ -49,7 +51,7 @@ export function Rules() {
           <TabsContent value="agents">{data.agents ? <Prose>{data.agents}</Prose> : <p className="text-muted-foreground">There is no AGENTS.md in this project yet.</p>}</TabsContent>
         </Tabs>
         {edit && <RuleDialog rule={edit} groups={groups} revision={data.revision} onSaved={take} close={() => setEdit(null)}/>}
-        {retire && <ConfirmDialog title={'Retire R' + retire.number + '?'} description={'"' + retire.title + '" is taken out of Planning/rules.md. Agents stop following it.'} confirm="Retire" close={() => setRetire(null)}
+        {retire && <ConfirmDialog title={'Retire R' + retire.number + '?'} description={'"' + retire.title + '" is taken out of ' + files.rules + '. Agents stop following it.'} confirm="Retire" close={() => setRetire(null)}
           onConfirm={() => act({rule: {number: retire.number}, remove: true, revision: data.revision}, 'R' + retire.number + ' is retired')}/>}
       </PageBody>
     })()}</PageState>

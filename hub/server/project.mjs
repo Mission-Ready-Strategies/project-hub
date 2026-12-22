@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash, randomUUID} from 'node:crypto'
-import {root} from './config.mjs'
+import {config, root} from './config.mjs'
 import {HubError, need, readJson, rel, text, under, write, writeJson} from './files.mjs'
 import {isPicturePath} from '../src/features/documents/pictures.js'
 
@@ -24,7 +24,7 @@ const tracker = () => { const data = readJson(store, {}); return {overview: data
 
 export function project() {
   const data = tracker()
-  return {...data, documents: documents(), revisions: {items: hash(JSON.stringify(data))}}
+  return {...data, documents: documents(), start: config().startDocument, revisions: {items: hash(JSON.stringify(data))}}
 }
 export const documentImage = file => isPicturePath(file) ? under(folder, file) : null
 

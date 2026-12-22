@@ -1,4 +1,4 @@
-import {Ban, CircleCheck, CircleDot, CircleX, Clock3, Hand, Inbox, LoaderCircle, OctagonMinus, ScanEye} from 'lucide-react'
+import {Ban, CircleCheck, CircleDot, CirclePause, CircleX, Clock3, Hand, Inbox, LoaderCircle, OctagonMinus, ScanEye} from 'lucide-react'
 import {cn} from '@/lib/utils'
 
 // Status is an icon plus a word. Color only reinforces it.
@@ -24,7 +24,10 @@ export const runStatuses = [
   ['Building', LoaderCircle, turning],
   ['Waiting', Clock3, 'text-muted-foreground'],
   ['On hold', Hand, 'text-warning'],
+  ['Paused', CirclePause, 'text-warning'],
+  ['Waiting for review', Inbox, 'text-warning'],
   ['Done', CircleCheck, 'text-positive'],
+  ['Ended', CircleCheck, 'text-muted-foreground'],
   ['Failed', CircleX, 'text-destructive'],
   ['Stopped', OctagonMinus, 'text-muted-foreground'],
 ]
