@@ -7,10 +7,10 @@
 
 @font-face{font-family:Inter;src:url(/inter.woff2) format('woff2');font-weight:100 900;font-display:optional}
 
-/* The colors are the project's own: ../own/palette.css. */
+/* The colors and the letters of titles are the project's own: ../own/palette.css. */
 @theme inline {
   --font-sans: Inter, system-ui, sans-serif;
-  --font-display: Inter, system-ui, sans-serif;
+  --font-display: var(--display, Inter), Inter, system-ui, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: Menlo, ui-monospace, monospace;
   /* One corner radius everywhere. */

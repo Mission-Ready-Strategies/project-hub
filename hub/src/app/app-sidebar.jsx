@@ -18,9 +18,9 @@ export function AppSidebar({page, onSearch}) {
   return <Sidebar collapsible="offcanvas">
     <SidebarHeader className="gap-3 p-3">
       <a onClick={close} href="/" className="flex items-center gap-3 rounded-md p-1.5 hover:bg-sidebar-accent">
-        <img alt="" src="/icon.svg" width="40" height="40" className="size-10 shrink-0"/>
+        <img alt="" src="/icon" width="40" height="40" className="size-10 shrink-0 rounded-md object-cover"/>
         <span className="min-w-0">
-          <span className="block truncate text-lg leading-tight font-semibold">{name}</span>
+          <span className="block truncate font-display text-lg leading-tight font-semibold">{name}</span>
           {tagline && <span className="block truncate text-xs text-muted-foreground">{tagline}</span>}
         </span>
       </a>

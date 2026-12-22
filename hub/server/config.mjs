@@ -12,6 +12,7 @@ export const local = path.join(root, '.hub') // this computer only, never commit
 
 const defaults = {
   name: 'Project Hub', tagline: '', port: 4330, reviewer: 'Owner', lead: 'Claude', auditFirst: false, allowedHosts: [],
+  icon: '', // a picture from the project folder; empty shows the stand-in in hub/public
   colors: {light: '#ffffff', dark: '#14181f'}, // the phone's own bars, above and below the page
   reviews: 'Planning/reviews.json', feedback: 'Planning/feedback', rules: 'Planning/rules.md', lists: '', sounds: 'sounds', startDocument: '',
   unit: 'meter', mockupsWait: true,

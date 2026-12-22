@@ -31,8 +31,13 @@ const pages = new Set(['', 'agents', 'builds', 'tracker', 'milestones', 'goals',
 const about = () => { const {name, tagline, reviewer, lead, auditFirst, unit, feedback, rules} = config(); return {name, tagline, reviewer, lead, auditFirst, unit, files: {notes: feedback + '/notes.md', rules}, built: built()} }
 const review = () => { const records = reviews(), {list, problems} = assets(); return {...about(), assets: list.map(publicAsset), mockups: mockups().map(({local, ...m}) => ({...m, name: mockupName(m.file)})), reviews: records, problems} }
 
+// The project's own picture, or the stand-in.
+function icon() {
+  const file = config().icon && path.resolve(root, config().icon), inside = file && !path.relative(root, file).startsWith('..')
+  return inside && /\.(png|jpe?g|webp|svg)$/i.test(file) && fs.existsSync(file) ? file : null
+}
 const manifest = () => ({name: config().name, short_name: config().name, start_url: '/', scope: '/', display: 'standalone', background_color: config().colors.dark, theme_color: config().colors.dark,
-  icons: [180, 192, 512].map(n => ({src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png'}))})
+  icons: icon() ? [{src: '/icon', sizes: 'any', type: types[path.extname(icon()).toLowerCase()]}] : [180, 192, 512].map(n => ({src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png'}))})
 const get = {
   '/site.webmanifest': manifest,
   '/api/config': about,
@@ -70,6 +75,7 @@ async function body(req) {
 function local(p, query) {
   const own = mine.file(p)
   if (own) return own
+  if (p === '/icon') return icon() || at('public/icon.svg')
   const [first, ...rest] = p.slice(1).split('/')
   const tail = rest.join('/')
   if (first === 'files') return assetFile(rest[0], rest[1] || '')
@@ -107,7 +113,7 @@ function send(req, res, file, headers = {}) {
 
 const clean = value => String(value).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c])
 function page(res) {
-  const html = fs.readFileSync(at('index.html'), 'utf8').replaceAll('{{name}}', clean(config().name)).replace('{{light}}', clean(config().colors.light)).replace('{{dark}}', clean(config().colors.dark))
+  const html = fs.readFileSync(at('index.html'), 'utf8').replaceAll('{{name}}', clean(config().name)).replace('{{light}}', clean(config().colors.light)).replace('{{dark}}', clean(config().colors.dark)).replace('{{touch}}', icon() ? '/icon' : '/icon-180.png')
     .replace('/dist/app.js', '/dist/app.js?v=' + fingerprint(at('dist/app.js'))).replace('/dist/app.css', '/dist/app.css?v=' + fingerprint(at('dist/app.css')))
   res.writeHead(200, {'content-type': types['.html'], 'cache-control': 'no-store'})
   res.end(html)

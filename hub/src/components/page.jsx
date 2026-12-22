@@ -19,7 +19,7 @@ export function PageHeader({title, description, children}) {
 
 export function SectionHeader({title, children}) {
   return <div className="flex min-h-9 flex-wrap items-center justify-between gap-3 border-b pb-2">
-    <h2 className="text-base font-semibold">{title}</h2>
+    <h2 className="font-display text-base font-semibold">{title}</h2>
     {children}
   </div>
 }

@@ -36,7 +36,7 @@ const sheetful = 12
 function ContactSheet({frames, className}) {
   return <section aria-labelledby="sheet" className={cn('rounded-md bg-sheet p-4 text-sheet-foreground sm:p-5', className)}>
     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 id="sheet" className="text-base font-semibold">Ready for you</h2>
+      <h2 id="sheet" className="font-display text-base font-semibold">Ready for you</h2>
       <p className="text-sm text-sheet-muted">{frames.length ? plural(frames.length, 'piece') + ' to look at' : 'Nothing is waiting for review'}</p>
     </div>
     {frames.length > 0 && <ol className="grid grid-cols-2 gap-x-4 gap-y-5 @lg:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-6">
