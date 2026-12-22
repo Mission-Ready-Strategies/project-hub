@@ -83,7 +83,7 @@ const commands = {
     const list = Object.entries(reviews), count = s => list.filter(([, r]) => r.status === s).length
     say(`Ready for review: ${count('Ready for review')}   Queued: ${count('Queued')}   In progress: ${count('In progress')}   Approved: ${count('Approved')}`)
     say(`Open notes: ${list.reduce((n, [, r]) => n + r.notes.filter(x => x.state === 'Open').length, 0)}`)
-    say(`Agent queue ${queue.on ? 'on' : 'paused'}, up to ${queue.limit}. Running: ${agents.filter(a => a.status === 'running').map(a => a.name).join(', ') || 'none'}`)
+    say(`Agent queue ${queue.on ? 'on' : 'paused'}, up to ${queue.limit}. Running: ${agents.filter(a => a.status === 'running').map(a => '\n  ' + a.name).join('') || 'none'}`)
     say(`Blender: ${builds.running.length} running, ${builds.waiting.length} waiting${builds.settings.paused ? ', paused' : ''}`)
   },
   note: {
