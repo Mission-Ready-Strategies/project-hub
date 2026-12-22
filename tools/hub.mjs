@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The hub from the command line, for agents and scripts. The hub has to be
 // running (npm start). Run it without anything after it to see what it can do.
-import {config} from '../hub/server/config.mjs'
+import {config, npm} from '../hub/server/config.mjs'
 
 const help = `node tools/hub.mjs <what> [action] ...
 
@@ -45,7 +45,7 @@ const base = 'http://localhost:' + (process.env.PORT || config().port)
 async function call(path, body) {
   let res
   try { res = await fetch(base + path, body && {method: 'POST', headers: {'content-type': 'application/json', origin: base}, body: JSON.stringify(body)}) }
-  catch { fail('The hub is not running at ' + base + '. Start it with: npm start') }
+  catch { fail('The hub is not running at ' + base + '. Start it with: ' + npm + ' start') }
   const out = await res.json()
   if (!res.ok) fail(out.error || 'The hub said ' + res.status)
   if (options.json) { console.log(JSON.stringify(out, null, 2)); process.exit(0) }

@@ -5,6 +5,8 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 export const root = fs.realpathSync(fileURLToPath(new URL('../../', import.meta.url))).replace(/[\\/]$/, '')
+// In a project that had its own package.json, the hub's commands live in hub/.
+export const npm = fs.existsSync(path.join(root, 'hub/package.json')) ? 'npm --prefix hub' : 'npm'
 export const local = path.join(root, '.hub') // this computer only, never committed
 
 const defaults = {

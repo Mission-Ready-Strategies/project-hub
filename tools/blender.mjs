@@ -11,7 +11,7 @@ import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {spawn, spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
-import {config, root} from '../hub/server/config.mjs'
+import {config, npm, root} from '../hub/server/config.mjs'
 import {alive, readJson} from '../hub/server/files.mjs'
 import {buildLog, clearLogs, freeMemory, hold, lineSettings, locked, finished, hubRuns, saveFinished, saveTicket, stopFile, ticketFile, tickets} from '../hub/server/line.mjs'
 
@@ -36,7 +36,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms))
 async function ask(ticket, asked) {
   const {id} = ticket, log = buildLog(id)
   if (!hubRuns()) {
-    console.error('Blender cannot start inside the Codex sandbox, and the hub is not running to start it. Start the hub with npm start, then run this again.')
+    console.error('Blender cannot start inside the Codex sandbox, and the hub is not running to start it. Start the hub with ' + npm + ' start, then run this again.')
     process.exit(1)
   }
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { fs.writeFileSync(stopFile(id), ''); process.exit(130) })

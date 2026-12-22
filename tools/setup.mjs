@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto'
 import path from 'node:path'
 import {createInterface} from 'node:readline/promises'
 import {parseArgs} from 'node:util'
-import {root} from '../hub/server/config.mjs'
+import {npm, root} from '../hub/server/config.mjs'
 import {readJson, writeJson} from '../hub/server/files.mjs'
 
 const {values} = parseArgs({options: {
@@ -136,7 +136,7 @@ function addTo(folder) {
   const add = (name, instead, say) => {
     const there = fs.existsSync(path.join(folder, name)), to = path.join(folder, there ? instead : name)
     fs.mkdirSync(path.dirname(to), {recursive: true})
-    fs.copyFileSync(path.join(root, name), to)
+    fs.writeFileSync(to, fs.readFileSync(path.join(root, name), 'utf8').replaceAll('`npm start`', '`npm --prefix hub start`'))
     if (there) later.push(say)
   }
   add('AGENTS.md', 'Planning/hub-guide.md', 'Add this line to your AGENTS.md: "Read Planning/hub-guide.md before you start."')
@@ -171,5 +171,5 @@ else if (values.into) {
   const answers = told ? values : await ask()
   const config = configure(root, answers)
   const kept = answers.clear ? clearSample() : []
-  console.log(`\n${config.name} is ready${answers.clear ? ', and the sample is gone' : ''}.${kept.length ? '\nYou changed these, so they are still here: ' + kept.join(', ') + '.' : ''}\nStart it with npm start, then open http://localhost:${config.port}`)
+  console.log(`\n${config.name} is ready${answers.clear ? ', and the sample is gone' : ''}.${kept.length ? '\nYou changed these, so they are still here: ' + kept.join(', ') + '.' : ''}\nStart it with ${npm} start, then open http://localhost:${config.port}`)
 }

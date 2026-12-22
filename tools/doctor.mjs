@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import {spawnSync} from 'node:child_process'
-import {config, root} from '../hub/server/config.mjs'
+import {config, npm, root} from '../hub/server/config.mjs'
 import {freeMemory} from '../hub/server/line.mjs'
 import {findBlender} from './blender.mjs'
 
@@ -16,18 +16,20 @@ const [major, minor] = process.versions.node.split('.').map(Number)
 say(major > 22 || major === 22 && minor >= 15 ? 'Ready' : 'Missing', 'Node 22.15 or newer', process.version)
 
 const packages = [path.join(root, 'node_modules/esbuild'), path.join(root, 'hub/node_modules/esbuild')].some(p => fs.existsSync(p))
-say(packages ? 'Ready' : 'Missing', 'Packages', packages ? 'installed' : 'run npm install')
+say(packages ? 'Ready' : 'Missing', 'Packages', packages ? 'installed' : 'run ' + npm + ' install')
 
 try { JSON.parse(fs.readFileSync(path.join(root, 'hub.config.json'), 'utf8')); say('Ready', 'hub.config.json') } catch (e) { say('Missing', 'hub.config.json', e.message) }
 
-const {port, agents} = config()
+const {port, agents, name: ours} = config()
 const open = await new Promise(done => {
   const socket = net.connect(port, '127.0.0.1').on('connect', () => { socket.destroy(); done(true) }).on('error', () => done(false))
 })
 if (!open) say('Ready', 'Port ' + port, 'free')
 else {
   const page = await fetch(`http://localhost:${port}/api/config`).then(r => r.ok ? r.json() : null).catch(() => null)
-  say(page?.name ? 'Ready' : 'Missing', 'Port ' + port, page?.name ? page.name + ' is running there' : 'another program uses it. Change port in hub.config.json')
+  // Another project's hub on the same port would keep this one from starting.
+  const same = page?.name === ours
+  say(same ? 'Ready' : 'Missing', 'Port ' + port, same ? ours + ' is running there' : (page?.name ? 'the hub of ' + page.name : 'another program') + ' uses it. Change port in hub.config.json')
 }
 
 // Neither agent is needed to look at work, so a missing one is not a fault.
@@ -47,5 +49,5 @@ say(version && !version.status ? 'Ready' : 'Optional', 'Blender', version && !ve
 const free = freeMemory()
 say('Ready', 'Memory', (free === null ? 'cannot be read here, so builds only wait for each other' : free + '% free right now'))
 
-console.log(wrong ? '\nFix what is missing, then run this again.' : '\nEverything the hub needs is here. Start it with npm start.')
+console.log(wrong ? '\nFix what is missing, then run this again.' : '\nEverything the hub needs is here. Start it with ' + npm + ' start.')
 process.exit(wrong ? 1 : 0)
