@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {CircleAlert} from 'lucide-react'
+import {keepFocus, statusLine} from '@/lib/place'
 import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar'
 import {Spinner} from '@/components/ui/spinner'
 import {TooltipProvider} from '@/components/ui/tooltip'
@@ -40,8 +41,16 @@ function Hub() {
     // Pages that open one item name it themselves.
     if (!route.slug && !(route.page === 'assets' && location.hash.length > 1)) document.title = route.title + ' | ' + name
   }, [name, route])
-  // A new page starts at its top, for the keyboard and for screen readers too.
-  useEffect(() => { if (route.visit) main.current?.focus({preventScroll: true}) }, [route.page])
+  // A new page starts at its top, for the keyboard and for screen readers too. A move
+  // inside one page leaves the focus where it is, unless what held it is gone.
+  const page = useRef(route.page)
+  useEffect(() => {
+    const other = page.current !== route.page
+    page.current = route.page
+    if (!route.visit) return
+    if (other) main.current?.focus({preventScroll: true})
+    else keepFocus(main.current)
+  }, [route.visit])
   // Opened or closed by hand, the navigation stays that way until the next page.
   const [chosen, setChosen] = useState({}), navigation = chosen.page === route.page ? chosen.open : !stagePages.has(route.page)
   useEffect(() => {
@@ -65,6 +74,7 @@ function Hub() {
       </SidebarInset>
     </SidebarProvider>
     <CommandSearch open={search} onOpenChange={setSearch}/>
+    <p id={statusLine} role="status" className="sr-only"/>
   </ProjectProvider>
 }
 

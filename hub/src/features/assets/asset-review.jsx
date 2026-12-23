@@ -113,7 +113,7 @@ function Measurements({asset, info}) {
   ]}/>
 }
 
-function Asset({asset, wanted, next}) {
+function Asset({asset, wanted, next, onBusy}) {
   const {reviews, name} = useReview()
   const record = reviews[asset.id], stage = useRef(), markup = useMarkup()
   const bare = usePanelBelow() && asset.files.length === 1 && asset.files[0].kind !== 'model' // the top bar already names it
@@ -142,7 +142,7 @@ function Asset({asset, wanted, next}) {
       </div>
       {file.kind === 'model' ? <ModelStage key="model" {...props} onInfo={setInfo}/> : <MediaStage key={file.path} {...props}/>}
     </section>
-    <ReviewPanel movable id={asset.id} name={asset.name} markup={file.kind === 'audio' ? undefined : markup} shown={shown} onShow={show} onApproved={next}
+    <ReviewPanel movable onBusy={onBusy} id={asset.id} name={asset.name} markup={file.kind === 'audio' ? undefined : markup} shown={shown} onShow={show} onApproved={next}
       capture={() => ({file: file.label, ...stage.current.capture()})} className="border-t lg:border-t-0 lg:border-l">
       {asset.description && <p className="text-sm">{asset.description}</p>}
       <Facts className="text-xs text-muted-foreground" items={[<span className="font-mono wrap-anywhere">{asset.folder}</span>, formatTime(asset.modifiedAt, undefined, 'Changed')]}/>
@@ -168,9 +168,13 @@ export function AssetReview() {
   const shown = useMemo(() => assets.filter(a => (filter === all || statusOf(reviews, a.id) === filter) && matches([a.name, a.category, a.id, a.description], query))
     .toSorted(assetOrder), [assets, reviews, filter, query])
   const asset = assets.find(a => a.id === id)
-  const steps = useSteps({id, list: assetSteps(shown), go})
+  const [busy, setBusy] = useState(false)
+  const steps = useSteps({id, list: assetSteps(shown), go, busy})
   // After an approval, go straight to the next asset that waits.
-  const next = () => { if (steps.wait && assets.some(a => a.id === steps.wait.id)) go(steps.wait) }
+  const next = () => {
+    const step = steps.waiting.find(s => assets.some(a => a.id === s.id))
+    if (step) steps.go(step)
+  }
   const warning = problems.length > 0 && <Notice className="m-3 items-start"><TriangleAlert className="size-4 shrink-0 text-warning"/><span className="min-w-0 wrap-anywhere">{problems.join('. ')}.</span></Notice>
   if (!assets.length) return <>
     <TopBar crumbs={[['Review'], ['Asset review']]}/>
@@ -180,13 +184,13 @@ export function AssetReview() {
   </>
   return <div className="flex min-h-0 flex-1 flex-col">
     <TopBar crumbs={asset ? [['Asset review', '/assets'], [asset.name]] : [['Review'], ['Asset review']]}>
-      {asset && <Button asChild variant="ghost" className="lg:hidden"><a href="/assets#"><ChevronLeft/>Assets</a></Button>}
+      {asset && <Button asChild variant="ghost" size="icon" className="lg:hidden"><a href="/assets#" aria-label="Back to assets" title="Back to assets"><ChevronLeft/></a></Button>}
       <StepButtons steps={steps}/>
     </TopBar>
     {!asset && warning}
     <div className={cn('hub-page grid min-h-0 flex-1 grid-cols-1', reviewColumns(below && asset), asset && 'max-lg:flex max-lg:flex-col max-lg:overflow-y-auto')}>
       <Library {...{current: id, shown, filter, setFilter, query, setQuery}} className={cn('lg:border-r', asset && 'max-lg:hidden')}/>
-      {asset ? <Asset key={asset.id} asset={asset} wanted={note} next={next}/>
+      {asset ? <Asset key={asset.id} asset={asset} wanted={note} next={next} onBusy={setBusy}/>
         : <div className="hidden min-h-0 place-items-center p-8 text-center text-muted-foreground lg:col-span-2 lg:grid"><p>Choose an asset to review it.</p></div>}
     </div>
   </div>

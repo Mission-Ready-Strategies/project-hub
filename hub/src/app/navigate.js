@@ -6,13 +6,14 @@ import {currentRoute, pages} from './routes'
 // (another site, a file, a new tab) goes the browser's way.
 const address = () => location.pathname + location.search
 const ours = url => url.origin === location.origin && pages.some(([id]) => id === url.pathname.slice(1).split('/')[0])
-let shown = address(), route = {...currentRoute(), visit: 0}, outdated = false
+// currentRoute can move an old address to its new one, so what is shown is read after it.
+let route = {...currentRoute(), visit: 0}, shown = address(), outdated = false
 const listeners = new Set()
 const subscribe = run => { listeners.add(run); return () => listeners.delete(run) }
 
 function show() {
-  shown = address()
   route = {...currentRoute(), visit: route.visit + 1}
+  shown = address()
   for (const run of listeners) run()
 }
 

@@ -16,6 +16,7 @@ import {ReviewPanel} from '@/features/review/review-panel'
 import {ScreenStage} from '@/features/review/screen-stage'
 import {StepButtons, mockupHref, mockupSteps, useSteps} from '@/features/review/steps'
 import {formatTime, matches, plural} from '@/lib/format'
+import {shortcutTaken} from '@/lib/keys'
 import {cn} from '@/lib/utils'
 
 // Each device draws the page at its real size, then scales it to fit.
@@ -25,7 +26,7 @@ const devices = {
   desktop: {label: 'Desktop', width: 1440, height: 900, frame: 'desktop'},
 }
 
-function Mockup({mockup: m, title, next}) {
+function Mockup({mockup: m, title, next, onBusy}) {
   const {reviews} = useReview(), markup = useMarkup(), stage = useRef()
   const [device, setDevice] = useState(() => { const last = localStorage.getItem('hub.mockup.device'); return devices[last] ? last : innerWidth < 1024 ? 'phone' : 'desktop' })
   const [shown, setShown] = useState(null), [size, setSize] = useState(null)
@@ -48,7 +49,7 @@ function Mockup({mockup: m, title, next}) {
   useEffect(() => {
     const key = e => {
       if (e.key === 'Escape' && markup.on) return markup.end()
-      if (e.key.toLowerCase() !== 'm' || markup.on || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('[role=dialog],[role=menu]')) return
+      if (e.key.toLowerCase() !== 'm' || markup.on || shortcutTaken(e)) return
       e.preventDefault()
       begin()
     }
@@ -67,7 +68,7 @@ function Mockup({mockup: m, title, next}) {
       </div>
       {frame ? <ScreenStage ref={stage} src={picture ? undefined : m.url} picture={picture ? m.url : undefined} title={title} device={frame} {...{markup, shown}}/> : <div className="flex-1 bg-stage"/>}
     </section>
-    <ReviewPanel movable id={m.id} name={title} markup={{...markup, begin}} shown={shown} onShow={show} onApproved={next} capture={capture} className="border-t lg:border-t-0 lg:border-l">
+    <ReviewPanel movable onBusy={onBusy} id={m.id} name={title} markup={{...markup, begin}} shown={shown} onShow={show} onApproved={next} capture={capture} className="border-t lg:border-t-0 lg:border-l">
       <p className="font-mono text-xs text-muted-foreground wrap-anywhere">Planning/mockups/{m.file}</p>
     </ReviewPanel>
   </>
@@ -80,9 +81,13 @@ export function Mockups({route}) {
   const shown = mockups.filter(m => matches([m.file, titleOf(m)], query))
   const title = current && titleOf(current)
   const go = step => visit(step.href)
-  const steps = useSteps({id: current?.id, list: mockupSteps(shown), go})
+  const [busy, setBusy] = useState(false)
+  const steps = useSteps({id: current?.id, list: mockupSteps(shown), go, busy})
   // After an approval, go straight to the next mockup that waits.
-  const next = () => { if (steps.wait && mockups.some(m => m.id === steps.wait.id)) go(steps.wait) }
+  const next = () => {
+    const step = steps.waiting.find(s => mockups.some(m => m.id === s.id))
+    if (step) steps.go(step)
+  }
   useEffect(() => { if (title) document.title = title + ' | ' + name }, [title, name])
   if (!mockups.length) return <>
     <TopBar crumbs={[['Review'], ['Mockups']]}/>
@@ -90,9 +95,9 @@ export function Mockups({route}) {
   </>
   return <div className="flex min-h-0 flex-1 flex-col">
     <TopBar crumbs={current ? [['Mockups', '/mockups'], [title]] : [['Review'], ['Mockups']]}>
-      {current && <Button asChild variant="ghost" className="lg:hidden"><a href="/mockups"><ChevronLeft/>Mockups</a></Button>}
+      {current && <Button asChild variant="ghost" size="icon" className="lg:hidden"><a href="/mockups" aria-label="Back to mockups" title="Back to mockups"><ChevronLeft/></a></Button>}
       <StepButtons steps={steps}/>
-      {current && <Button asChild variant="outline" className="max-sm:size-11"><a href={current.url} target="_blank" rel="noopener" aria-label="Open it alone in a new tab"><ExternalLink/><span className="max-sm:hidden">Open alone</span></a></Button>}
+      {current && <Button asChild variant="outline" className="max-lg:size-11"><a href={current.url} target="_blank" rel="noopener" aria-label="Open it alone in a new tab" title="Open alone"><ExternalLink/><span className="max-lg:hidden">Open alone</span></a></Button>}
     </TopBar>
     <div className={cn('hub-page grid min-h-0 flex-1 grid-cols-1', reviewColumns(below && current), current && 'max-lg:flex max-lg:flex-col max-lg:overflow-y-auto')}>
       <nav aria-label="Mockups" data-review-list="" className={cn('flex min-h-0 min-w-0 flex-col lg:border-r', current && 'max-lg:hidden')}>
@@ -107,7 +112,7 @@ export function Mockups({route}) {
           {!shown.length && <p className="p-3 text-muted-foreground">No mockups match.</p>}
         </ItemGroup>
       </nav>
-      {current ? <Mockup key={current.id} mockup={current} title={title} next={next}/> : <div className="hidden place-items-center p-8 text-muted-foreground lg:col-span-2 lg:grid"><p>Choose a mockup to look at it.</p></div>}
+      {current ? <Mockup key={current.id} mockup={current} title={title} next={next} onBusy={setBusy}/> : <div className="hidden place-items-center p-8 text-muted-foreground lg:col-span-2 lg:grid"><p>Choose a mockup to look at it.</p></div>}
     </div>
   </div>
 }

@@ -1,4 +1,5 @@
 import {useEffect, useImperativeHandle, useRef, useState} from 'react'
+import {shortcutTaken} from '@/lib/keys'
 import {Eye, EyeOff, Grid3x3, History, ListTree, Pause, PencilRuler, Play, Rotate3d, Triangle, View} from 'lucide-react'
 import {useReview} from '@/app/review'
 import {Button} from '@/components/ui/button'
@@ -9,7 +10,6 @@ import {MarkLayer, anchor, spaces, withMarks} from '@/features/review/marks'
 import {MarkupBar} from '@/features/review/markup'
 import {createModelViewer, viewNames} from './model-viewer'
 
-const typing = e => e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('[role=dialog],[role=alertdialog],[role=menu]')
 
 function Parts({parts, hidden, setHidden, viewer}) {
   const toggle = id => { const next = new Set(hidden); if (!next.delete(id)) next.add(id); setHidden(next) }
@@ -81,7 +81,7 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
   }, [shown])
   useEffect(() => {
     const key = e => {
-      if (typing(e)) return
+      if (shortcutTaken(e)) return
       const k = e.key.toLowerCase()
       if (k === 'm' && !markup.on && info) markup.begin()
       else if (k === 'escape' && markup.on) markup.end()

@@ -7,6 +7,7 @@ import {Spinner} from '@/components/ui/spinner'
 import {StatusMark, reviewStatuses} from '@/components/status-mark'
 import {openNotes, statusOf, useReview} from '@/app/review'
 import {plural} from '@/lib/format'
+import {shortcutTaken} from '@/lib/keys'
 import {cn} from '@/lib/utils'
 import {NoteList} from './notes'
 import {setPanelBelow, usePanelBelow} from './panel-place'
@@ -17,12 +18,22 @@ const readDrafts = () => { try { return JSON.parse(localStorage.getItem(drafts))
 // Status, approval and notes for one asset, mockup or the playground.
 // `capture` says what was on the stage: the view, the marks and a picture of both.
 // `movable`: the page can put the panel below what is reviewed, see panel-place.js.
-export function ReviewPanel({id, name, markup, capture, shown, onShow, onApproved, movable, children, className}) {
+export function ReviewPanel({id, name, markup, capture, shown, onShow, onApproved, movable, onBusy, children, className}) {
   const {reviews, send, lead} = useReview()
   const record = reviews[id], status = statusOf(reviews, id), open = openNotes(record)
   const [text, setText] = useState(() => readDrafts()[id] || ''), [busy, setBusy] = useState('')
   const field = useRef(), below = usePanelBelow() && movable
   const ready = status === 'Ready for review', writing = !!text.trim() || markup?.on
+  useEffect(() => {
+    onBusy?.(writing)
+    return () => onBusy?.(false)
+  }, [writing])
+  // An approval can answer after this panel is gone. It must not move the page then.
+  const here = useRef(false)
+  useEffect(() => {
+    here.current = true
+    return () => { here.current = false }
+  }, [])
   // An unsent note survives a reload.
   useEffect(() => {
     const all = readDrafts()
@@ -49,11 +60,11 @@ export function ReviewPanel({id, name, markup, capture, shown, onShow, onApprove
     setBusy('approve')
     const saved = await send(id, {action: 'approve', revision: record?.revision}, name + ' approved')
     setBusy('')
-    if (saved) { onShow?.(null); onApproved?.() }
+    if (saved && here.current) { onShow?.(null); onApproved?.() }
   }
   useEffect(() => {
     const key = e => {
-      if (e.key.toLowerCase() !== 'a' || e.metaKey || e.ctrlKey || e.altKey || writing || !ready || busy || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('[role=dialog],[role=alertdialog],[role=menu]')) return
+      if (e.key.toLowerCase() !== 'a' || writing || !ready || busy || shortcutTaken(e)) return
       e.preventDefault()
       approve()
     }
@@ -64,12 +75,15 @@ export function ReviewPanel({id, name, markup, capture, shown, onShow, onApprove
     {/* Below, the three parts sit side by side, or scroll as one when there is no room for that. */}
     <div className={below ? 'contents lg:block lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:@3xl:grid lg:@3xl:grid-cols-[18rem_minmax(0,1fr)_minmax(0,1fr)] lg:@3xl:grid-rows-[minmax(0,1fr)] lg:@3xl:overflow-hidden' : 'contents'}>
     <div className={cn('space-y-3 border-b p-4', side)}>
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
+      {/* The panel button stays on the first row, last there and last for Tab. */}
+      <div className="flex items-start gap-1">
+      <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
         <StatusMark value={status} list={reviewStatuses} className="font-medium"/>
         {status === 'Waiting for audit' && <Button size="sm" variant="outline" className="max-sm:h-11" onClick={() => send(id, {action: 'ready'}, name + ' passed the audit')}><ScanEye/>Pass the audit</Button>}
-        {movable && <Button size="icon" variant="ghost" className="order-last max-lg:hidden" aria-label={place} title={place} onClick={() => setPanelBelow(!below)}>{below ? <PanelRight/> : <PanelBottom/>}</Button>}
         {ready && <Button variant={writing ? 'outline' : 'default'} className="max-sm:h-11" disabled={!!busy} onClick={approve}>{busy === 'approve' ? <Spinner/> : <Check/>}Approve<Kbd className="pointer-coarse:hidden">A</Kbd></Button>}
         {(status === 'Queued' || status === 'In progress') && <Button asChild size="sm" variant="outline" className="max-sm:h-11"><a href={'/agents?brief=' + encodeURIComponent(id)}><Bot/>Brief an agent</a></Button>}
+      </div>
+        {movable && <Button size="icon" variant="ghost" className="-mr-1 max-lg:hidden" aria-label={place} title={place} onClick={() => setPanelBelow(!below)}>{below ? <PanelRight/> : <PanelBottom/>}</Button>}
       </div>
       {status === 'Waiting for audit' && <p className="text-sm text-muted-foreground">{lead} checks it against the notes and rules first, then it comes to you.</p>}
       {children}

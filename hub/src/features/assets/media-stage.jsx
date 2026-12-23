@@ -3,6 +3,7 @@ import {History, PencilRuler} from 'lucide-react'
 import {Tool, ViewerToolbar} from '@/components/controls'
 import {MarkLayer, spaces, withMarks} from '@/features/review/marks'
 import {MarkupBar} from '@/features/review/markup'
+import {shortcutTaken} from '@/lib/keys'
 
 // Pictures, videos and sounds. Marks sit on the picture itself, at any size.
 export function MediaStage({ref, file, before, name, markup, shown, onShow}) {
@@ -13,7 +14,7 @@ export function MediaStage({ref, file, before, name, markup, shown, onShow}) {
   useEffect(() => { if (shown?.screen?.seconds != null && video) media.current.currentTime = shown.screen.seconds }, [shown])
   useEffect(() => {
     const key = e => {
-      if (sound || e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('[role=dialog],[role=menu]')) return
+      if (sound || shortcutTaken(e)) return
       if (e.key.toLowerCase() === 'm' && !markup.on) markup.begin()
       else if (e.key === 'Escape' && markup.on) markup.end()
       else if (e.key.toLowerCase() === 'b' && before && !markup.on) setOld(v => !v)

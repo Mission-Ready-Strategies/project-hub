@@ -147,7 +147,7 @@ html, body { background: var(--background); }
     min-width: 48px;
     min-height: 48px;
   }
-  .hub-bar { height: 4rem; }
+  .hub-bar { min-height: 4rem; }
   .record-form [data-slot="field-label"], .hub-page [data-slot="input-group-addon"] { min-width: 48px; min-height: 48px; }
   .record-form [data-slot="field"] { gap: 0; }
   .record-form [data-slot="field-group"], .record-form [data-slot="field-group"] .grid { row-gap: .5rem; }

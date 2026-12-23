@@ -11,6 +11,7 @@ import {useMarkup} from '@/features/review/markup'
 import {ReviewPanel} from '@/features/review/review-panel'
 import {ScreenStage} from '@/features/review/screen-stage'
 import {getJson} from '@/lib/api'
+import {shortcutTaken} from '@/lib/keys'
 
 const store = 'hub.playground', id = 'ui-playground'
 const saved = () => { try { return JSON.parse(localStorage.getItem(store)) || {} } catch { return {} } }
@@ -88,7 +89,7 @@ function Player({info}) {
   useEffect(() => {
     const key = e => {
       if (e.key === 'Escape') { if (markup.on) markup.end(); else if (full) setFull(false); return }
-      if (e.metaKey || e.ctrlKey || e.altKey || full || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('[role=dialog],[role=menu]')) return
+      if (full || shortcutTaken(e)) return
       if (e.key.toLowerCase() === 'm' && !markup.on) { e.preventDefault(); begin() }
     }
     window.addEventListener('keydown', key)

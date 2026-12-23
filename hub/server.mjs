@@ -174,9 +174,10 @@ server.on('error', e => {
 })
 server.listen(port, '127.0.0.1', () => {
   console.log(`${config().name}: http://localhost:${port}`)
-  watchServer(server, hub)
   // Windows tries ::1 for localhost first, and loses a fifth of a second on every connection nobody answers there.
-  http.createServer(answer).on('error', e => console.warn('Only answering on 127.0.0.1:', e.code)).listen(port, '::1')
+  const second = http.createServer(answer).on('error', e => console.warn('Only answering on 127.0.0.1:', e.code))
+  second.listen(port, '::1')
+  watchServer([server, second], hub)
   mine.start()
   writeJson(hubFile, {pid: process.pid, port})
   // The queue moves and new files are noticed even while no page is open.
