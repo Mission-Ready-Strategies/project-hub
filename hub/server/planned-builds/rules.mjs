@@ -4,7 +4,7 @@ import {need} from '../files.mjs'
 import {fields, made, place, take, words, yesNo} from './fields.mjs'
 import {joined, mergeable, preview, tookIn} from './merge.mjs'
 import {merged, messageOf} from './message.mjs'
-import {checks, empty, find, firstChecks, fitting, isChecks, isPlanned, lineChecks, lists, newBuild, onTest, pastReview, places, rebuild, saysWhatIsIn, went, why} from './shape.mjs'
+import {beside, checks, empty, find, firstChecks, fitting, isChecks, isPlanned, lineChecks, lists, newBuild, onTest, pastReview, places, rebuild, saysWhatIsIn, went, why} from './shape.mjs'
 
 const usual = 6 // things in one build, more is said but not stopped
 export const queue = 3 // builds waiting to go out, so this stays the order things go out in and not a list of everything planned
@@ -55,13 +55,22 @@ function arrive(build, sent, body, today) {
   return added
 }
 
+// A line is hidden from the public by its words, so new words for it are hidden as well, in every build whose message has it.
+function keepHidden(builds, build, was, now) {
+  for (const b of builds.filter(b => b === build || along(b, builds).includes(build))) if (b.hidden.includes(was)) {
+    const still = [b, ...along(b, builds)].some(({lines, items}) => [...lines, ...items.flatMap(i => i.lines)].some(l => l.text === was))
+    b.hidden = [...new Set([...b.hidden.filter(text => still || text !== was), now])]
+  }
+}
+
 // `one` is what the change is about, in `list`: the build itself when no list was named.
 const actions = {
-  set({build, body, kind, one, today}) {
-    const was = one.name
+  set({builds, build, body, kind, one, today}) {
+    const {name: was, text} = one
     Object.assign(one, fields(body, checks[kind]))
     if (kind === 'items') sound(one)
     if (isChecks(kind)) soundStep(one, body)
+    if (kind === 'lines' && one.text !== text) keepHidden(builds, build, text, one.text)
     if (kind === 'items' && build.lock && one.name !== was) note(build, today, 'renamed', {name: was, to: one.name})
     return {id: one.id}
   },
@@ -80,7 +89,10 @@ const actions = {
     take(build.items, one)
     const {late: _, id, ...rest} = one
     if (merged(one)) rest.stage = 'building' // it has to be merged again
-    if (to) arrive(to, {...rest, id}, {reason: reason || body.reason}, today)
+    if (to) {
+      arrive(to, {...rest, id}, {reason: reason || body.reason}, today)
+      to.hidden = [...new Set([...to.hidden, ...build.hidden.filter(text => one.lines.some(l => l.text === text))])]
+    }
     build.out = build.out.filter(o => o.name.toLowerCase() !== one.name.toLowerCase())
     build.out.push(made({...rest, goes: to ? to.name : goes, to: to?.id || '', why: reason}, checks.out, empty.out, build.out, id))
     if (build.lock) note(build, today, to ? 'moved' : 'left-out', {name: one.name, to: to ? to.name : goes, why: reason})
@@ -195,10 +207,12 @@ export function change(builds, body, {today, names, project}) {
   if (body.action === 'add' && kind === 'items') said = {id: arrive(build, {...body, id: ''}, body, today).id}
   else if (adds) {
     need(body.action === 'add' || kind !== 'items' || !build.lock, 'The list was locked since. Add it again with a reason.')
-    const one = body.action === 'restore' ? rebuild(body.item, list, kind) : kind === 'build' ? newBuild(body, builds) : made(body, checks[kind], empty[kind], list)
-    if (body.action === 'add' && kind === 'build') for (const [key, first] of Object.entries(firstChecks)) for (const c of first) one[key].push(made(c, checks[key], empty[key], one[key]))
+    const others = isChecks(kind) ? beside(build, kind) : list
+    const one = body.action === 'restore' ? rebuild(body.item, others, kind) : kind === 'build' ? newBuild(body, builds) : made(body, checks[kind], empty[kind], others)
+    if (body.action === 'add' && kind === 'build') for (const [key, first] of Object.entries(firstChecks)) for (const c of first) one[key].push(made(c, checks[key], empty[key], beside(one, key)))
     if (body.action === 'add' && isChecks(kind)) soundStep(one, body)
-    place(list, one, body.before)
+    // What it stood in front of may be gone too by the time it is put back.
+    place(list, one, body.action === 'restore' && !list.some(i => i.id === body.before) ? '' : body.before)
     said = {id: one.id}
   } else {
     const one = body.list ? list.find(i => i.id === body.id) : build

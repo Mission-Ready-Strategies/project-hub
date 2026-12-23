@@ -26,7 +26,7 @@ export const Aside = ({children}) => <p className="mt-1 flex items-start gap-1.5
 
 function Item({item: i, items, build, page, drag, move}) {
   const [ask, setAsk] = useState(''), scope = build.id + '-items-' + i.id, menu = scope + '-menu', stage = scope + '-stage', close = () => setAsk('')
-  const {data, edit} = page, set = (fields, done, focus = menu) => edit(build, 'items')({action: 'set', id: i.id, ...fields}, done, focus)
+  const {data, edit} = page, save = page.saveIn(build, 'items'), change = (fields, done, focus = menu) => save({action: 'set', id: i.id, ...fields}, done, focus)
   return <li id={scope} className={cn('relative flex items-start gap-1 py-2', page.pointed === scope && pointed, drag.held === i.id && 'bg-muted')}>
     {drag.line(i)}
     {items.length > 1 && <Grip {...drag.grip(i)}/>}
@@ -41,9 +41,9 @@ function Item({item: i, items, build, page, drag, move}) {
         <TrackerLines items={i.tracker} of={i.name}/>
         {i.turn === 'you' && i.stage !== 'ready' && <div className="mt-2"><OpenLink step={i}/></div>}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         {i.stage !== 'ready' && <span className="text-sm text-muted-foreground"><Turn turn={i.turn}/></span>}
-        <Menu id={stage} label={'Stage of ' + i.name} value={i.stage} items={stagesFor(i)} className="w-50 text-sm max-sm:w-52" onChange={value => value === 'blocked' ? setAsk('blocked') : set({stage: value}, `${stageWord(value)}: ${i.name}`, stage)}/>
+        <Menu id={stage} label={'Stage of ' + i.name} value={i.stage} items={stagesFor(i)} className="w-50 text-sm max-sm:w-52" onChange={value => value === 'blocked' ? setAsk('blocked') : edit(build, 'items')({action: 'set', id: i.id, stage: value}, `${stageWord(value)}: ${i.name}`, stage)}/>
       </div>
     </div>
     {items.length > 1 && <MoveButtons items={items} item={i} move={move} scope={scope}/>}
@@ -54,10 +54,10 @@ function Item({item: i, items, build, page, drag, move}) {
       <RowAction icon={LogOut} onSelect={() => setAsk('drop')}>Move or take out</RowAction>
       {!build.lock && <RowAction icon={Trash2} variant="destructive" onSelect={() => page.removeFrom(build, 'items')(i, items)}>Delete</RowAction>}
     </RowMenu>
-    {ask === 'edit' && <ItemDialog item={i} build={build} save={fields => set(fields, 'Saved')} close={close} back={menu}/>}
-    {ask === 'blocked' && <BlockedDialog item={i} save={fields => set({stage: 'blocked', ...fields}, 'Blocked: ' + i.name, stage)} close={close} back={stage}/>}
-    {ask === 'line' && <LineDialog build={build} about={i} save={fields => edit(build, 'lines')({action: 'add', of: i.id, ...fields}, 'Added', menu)} close={close} back={menu}/>}
-    {ask === 'drop' && <DropDialog item={i} build={build} builds={data.list} close={close} back={menu} save={fields => edit(build, 'items')({action: 'drop', id: i.id, ...fields}, 'Taken out: ' + i.name, build.id + '-items-add')}/>}
+    {ask === 'edit' && <ItemDialog item={i} build={build} save={fields => change(fields, 'Saved')} close={close} back={menu}/>}
+    {ask === 'blocked' && <BlockedDialog item={i} save={fields => change({stage: 'blocked', ...fields}, 'Blocked: ' + i.name, stage)} close={close} back={stage}/>}
+    {ask === 'line' && <LineDialog build={build} about={i} save={fields => page.saveIn(build, 'lines')({action: 'add', of: i.id, ...fields}, 'Added', menu)} close={close} back={menu}/>}
+    {ask === 'drop' && <DropDialog item={i} build={build} builds={data.list} close={close} back={menu} save={fields => save({action: 'drop', id: i.id, ...fields}, 'Taken out: ' + i.name, build.id + '-items-add')}/>}
   </li>
 }
 
@@ -78,7 +78,7 @@ export function BuildItems({build, page}) {
     </Items>
     {waiting.length > 0 && <Items title="In the build, waiting for the check of the whole build" count={waiting.length} items={waiting} build={build} page={page}/>}
     {done.length > 0 && <Items title="Checked and ready" count={done.length} items={done} build={build} page={page}/>}
-    {adding && <ItemDialog build={build} close={() => setAdding(false)} save={fields => page.edit(build, 'items')({action: 'add', ...fields}, 'Added')}/>}
+    {adding && <ItemDialog build={build} close={() => setAdding(false)} save={fields => page.saveIn(build, 'items')({action: 'add', ...fields}, 'Added')}/>}
   </Fold>
 }
 // The list of a build that is out, as people got it.

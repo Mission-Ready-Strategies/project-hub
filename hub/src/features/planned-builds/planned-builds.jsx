@@ -14,7 +14,7 @@ import {useFolds} from '@/hooks/use-folds'
 import {useLive} from '@/hooks/use-live'
 import {formatDate} from '@/lib/format'
 import {Build} from './build-card'
-import {BuildDialog} from './dialogs'
+import {BuildDialog, DeleteDialog} from './dialogs'
 import {isPlanned, newestFirst} from './words'
 
 // Changes to a build, or to a thing in one of its lists: items, checks, liveChecks and out (what was left out).
@@ -23,15 +23,16 @@ function useBuilds() {
   const listIn = (next, build, list) => next.list.find(b => b.id === build.id)[list]
   const apart = id => builds.change({action: 'unmerge', build: id}, 'Two builds again', id + '-menu')
   return {...builds, folds, pointed, point, apart,
+    // `edit` is for a button and `saveIn` for a dialog, as `change` and `save` are.
     edit: (build, list) => (body, done, focus) => builds.change({build: build.id, list, ...body}, done, focus),
+    saveIn: (build, list) => (body, done, focus) => builds.save({build: build.id, list, ...body}, done, focus),
     moveIn: (build, list, shown) => builds.move(item => ({build: build.id, list, id: item.id}), next => listIn(next, build, list).filter(i => !shown || shown.some(s => s.id === i.id))),
     removeFrom: (build, list) => (item, items) => builds.remove({build: build.id, list, id: item.id}, item, items, build.id + '-' + list + '-'),
     moveBuild: builds.move(build => ({build: build.id}), next => next.list.filter(isPlanned)),
     async merge(build, into, fields) {
-      const next = await builds.change({action: 'merge', build: build.id, to: into.id, ...fields}, null, into.id + '-menu')
+      const next = await builds.save({action: 'merge', build: build.id, to: into.id, ...fields}, null, into.id + '-menu')
       // It stays until it is used or closed, so there is no hurry to undo.
-      if (next) toast(`Merged: ${build.name} is in ${fields.name}`, {duration: Infinity, closeButton: true, action: {label: 'Undo', onClick: async () => { if (await apart(build.id)) focusOn(build.id + '-menu') }}})
-      return next
+      toast(`Merged: ${build.name} is in ${fields.name}`, {duration: Infinity, closeButton: true, action: {label: 'Undo', onClick: async () => { if (await apart(build.id)) focusOn(build.id + '-menu') }}})
     }}
 }
 
@@ -39,12 +40,17 @@ const Group = ({title, note, children}) => <section className="mt-8 first-of-typ
 const Cards = ({label, builds, page}) => <ul aria-label={label} className="space-y-4">{builds.map(b => <Build key={b.id} build={b} builds={builds} page={page}/>)}</ul>
 
 // A build that went into another one. It leads there, and can be taken out again until something in it changes.
-const Merged = ({build: b, builds, page}) => <li id={b.id} className="flex items-center gap-2 py-2">
-  <p className="min-w-0 flex-1 wrap-anywhere"><span className="font-medium">{b.name}</span><span className="block text-sm text-muted-foreground">Merged into {b.intoName ? <TextLink href={'/planned-builds/' + b.into}>{b.intoName}</TextLink> : 'a build that was deleted'}, {formatDate(b.at)}</span></p>
-  <RowMenu id={b.id + '-menu'} name={b.name}>{b.into && <RowAction icon={Undo2} onSelect={() => page.apart(b.id)}>Make it two builds again</RowAction>}<RowAction icon={Trash2} variant="destructive" onSelect={() => page.remove({build: b.id}, b, builds)}>Delete</RowAction></RowMenu></li>
+function Merged({build: b, builds, page}) {
+  const [asked, setAsked] = useState(false)
+  return <li id={b.id} className="flex items-center gap-2 py-2">
+    <p className="min-w-0 flex-1 wrap-anywhere"><span className="font-medium">{b.name}</span><span className="block text-sm text-muted-foreground">Merged into {b.intoName ? <TextLink href={'/planned-builds/' + b.into}>{b.intoName}</TextLink> : 'a build that was deleted'}, {formatDate(b.at)}</span></p>
+    <RowMenu id={b.id + '-menu'} name={b.name}>{b.into && <RowAction icon={Undo2} onSelect={() => page.apart(b.id)}>Make it two builds again</RowAction>}<RowAction icon={Trash2} variant="destructive" onSelect={() => setAsked(true)}>Delete</RowAction></RowMenu>
+    {asked && <DeleteDialog build={b} builds={builds} page={page} close={() => setAsked(false)}/>}
+  </li>
+}
 
 export function PlannedBuilds({route}) {
-  const [first, step] = (route.slug || '').split('/'), page = useBuilds(), {data, error, change, said, folds} = page, [adding, setAdding] = useState(false)
+  const [first, step] = (route.slug || '').split('/'), page = useBuilds(), {data, error, save, said, folds} = page, [adding, setAdding] = useState(false)
   // An old name in a link, or a build that was merged, leads to the one it is now.
   const {name} = useReview(), ready = !!data, linked = data?.list.find(b => b.id === first && b.step !== 'merged') || data?.list.find(b => b.was?.includes(first))
   useEffect(() => { if (route.slug) document.title = (linked?.name || 'Builds') + ' | ' + name }, [linked?.name, name])
@@ -58,10 +64,9 @@ export function PlannedBuilds({route}) {
     setTimeout(() => document.getElementById(row || linked.id)?.scrollIntoView({block: row ? 'center' : 'start'}), 50)
   }, [ready])
   async function add(fields) {
-    const next = await change({action: 'add', ...fields}, 'Added')
+    const next = await save({action: 'add', ...fields}, 'Added')
     // The third build turns the button off, so the keyboard goes to the new build.
-    if (next?.full) focusOn(next.id + '-menu')
-    return next
+    if (next.full) focusOn(next.id + '-menu')
   }
   const planned = data?.list.filter(isPlanned), on = where => data.list.filter(b => b.step === where).toReversed().sort(newestFirst(where)), merged = data?.list.filter(b => b.step === 'merged')
   return <>

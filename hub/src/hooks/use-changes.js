@@ -21,13 +21,15 @@ export function focusOn(...ids) {
 export function useChanges(live, spare, revisionOf = data => data.revision) {
   const [said, setSaid] = useState(''), newest = useRef(null)
   newest.current = live.data
+  // For a dialog, which shows the reason itself when the hub refuses.
   // `focus` is what gets the keyboard back when the change took away the button that was pressed.
-  async function change(body, done, focus) {
-    const next = await live.act({revision: revisionOf(newest.current), ...body}, done)
-    if (!next) live.refresh()
-    else if (focus) setTimeout(() => { if (document.activeElement === document.body) focusOn(focus, ...spare) }, 50)
+  async function save(body, done, focus) {
+    const next = await live.send({revision: revisionOf(newest.current), ...body}, done).catch(e => { live.refresh(); throw e })
+    if (focus) setTimeout(() => { if (document.activeElement === document.body) focusOn(focus, ...spare) }, 50)
     return next
   }
+  // For a button: it says the reason, and resolves to null.
+  const change = (...given) => save(...given).catch(e => { toast.error(e.message); return null })
   // `listOf` finds the row's list in the answer, to say where it stands now.
   const move = (target, listOf) => async (item, before, from) => {
     const next = await change({action: 'move', before, ...target(item)})
@@ -42,9 +44,10 @@ export function useChanges(live, spare, revisionOf = data => data.revision) {
     const next = await change({action: 'remove', ...target})
     if (!next) return
     focusOn(scope + (near ? near.id + '-menu' : 'add'), ...spare)
-    const undo = async () => { if (await change({action: 'restore', ...next.removed}, 'Back again: ' + item.name)) focusOn(scope + item.id + '-menu', ...spare) }
-    // It stays until it is used or closed, so there is no hurry to undo.
-    toast('Deleted: ' + item.name, {duration: Infinity, closeButton: true, action: {label: 'Undo', onClick: undo}})
+    // It stays until it worked or was closed: this is the only copy of what was deleted, so a refusal offers it again.
+    const offer = () => toast('Deleted: ' + item.name, {duration: Infinity, closeButton: true, action: {label: 'Undo', onClick: undo}})
+    const undo = async () => { if (await change({action: 'restore', ...next.removed}, 'Back again: ' + item.name)) focusOn(scope + item.id + '-menu', ...spare); else offer() }
+    offer()
   }
-  return {...live, change, move, remove, said}
+  return {...live, change, save, move, remove, said}
 }

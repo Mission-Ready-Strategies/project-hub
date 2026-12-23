@@ -16,12 +16,11 @@ import {isIn, isPlanned} from './words'
 
 function Check({check: c, checks, list, before, build, page, drag, move}) {
   const [edit, setEdit] = useState(false), scope = `${build.id}-${list}-${c.id}`, menu = scope + '-menu'
-  const set = (fields, done) => page.edit(build, list)({action: 'set', id: c.id, ...fields}, done, menu)
   return <li id={scope} className={cn('relative flex items-start gap-1 py-2', page.pointed === scope && pointed, drag.held === c.id && 'bg-muted')}>
     {drag.line(c)}
     {checks.length > 1 && <Grip {...drag.grip(c)}/>}
     {c.auto ? <span className={'flex size-8 shrink-0 items-center justify-center max-sm:size-11 ' + (c.done ? 'text-positive' : 'text-muted-foreground')}>{c.done ? <CircleCheck className="size-4" aria-hidden/> : <CircleDashed className="size-4" aria-hidden/>}<span className="sr-only">{c.done ? 'Done' : 'Not done yet'}</span></span>
-      : <label className="flex size-8 shrink-0 cursor-pointer items-center justify-center max-sm:size-11"><SelectionCheckbox label={c.name + ', done'} checked={c.done} onCheckedChange={on => set({done: on}, on ? 'Done: ' + c.name : 'Open again: ' + c.name)}/></label>}
+      : <label className="flex size-8 shrink-0 cursor-pointer items-center justify-center max-sm:size-11"><SelectionCheckbox label={c.name + ', done'} checked={c.done} onCheckedChange={on => page.edit(build, list)({action: 'set', id: c.id, done: on}, on ? 'Done: ' + c.name : 'Open again: ' + c.name, menu)}/></label>}
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 py-1 max-sm:py-2.5">
       <div className="mr-auto min-w-0"><p className={'leading-snug wrap-anywhere ' + (c.done ? 'text-muted-foreground' : 'font-medium')}>{c.name}</p>
         {c.auto && <p className="mt-1 text-sm text-muted-foreground">{c.done ? 'It ticked itself.' : `Ticks itself once everything is in the build: ${build.items.filter(isIn).length} of ${build.total} so far.`}</p>}
@@ -35,7 +34,7 @@ function Check({check: c, checks, list, before, build, page, drag, move}) {
       <MoveItems items={checks} item={c} move={move} from={menu}/>
       <RowAction icon={Trash2} variant="destructive" onSelect={() => page.removeFrom(build, list)(c, checks)}>Delete</RowAction>
     </RowMenu>
-    {edit && <CheckDialog item={c} build={build} before={before} save={fields => set(fields, 'Saved')} close={() => setEdit(false)} back={menu}/>}
+    {edit && <CheckDialog item={c} build={build} before={before} save={fields => page.saveIn(build, list)({action: 'set', id: c.id, ...fields}, 'Saved', menu)} close={() => setEdit(false)} back={menu}/>}
   </li>
 }
 // The steps before it goes to testers (`checks`) or to everyone (`liveChecks`). `before` is where it goes then.
@@ -46,7 +45,7 @@ export function Checks({build, page, list, title, before, start, left, children}
     {checks.length ? <ol ref={drag.list} aria-label={`${title}, ${build.name}`} className="divide-y">{checks.map(c => <Check key={c.id} {...{check: c, checks, list, before, build, page, drag, move}}/>)}</ol> : <Nothing>No steps yet.</Nothing>}
     <Button id={`${build.id}-${list}-add`} size="sm" variant="outline" className="mt-3 max-sm:h-11" onClick={() => setAdding(true)}><Plus/>Add step<span className="sr-only"> before {build.name} goes to {before}</span></Button>
     {children}
-    {adding && <CheckDialog build={build} before={before} close={() => setAdding(false)} save={fields => page.edit(build, list)({action: 'add', ...fields}, 'Added')}/>}</Fold>
+    {adding && <CheckDialog build={build} before={before} close={() => setAdding(false)} save={fields => page.saveIn(build, list)({action: 'add', ...fields}, 'Added')}/>}</Fold>
 }
 // Sent out without waiting for testers, it takes along what they have now, so what is left on that is left here too.
 export const Along = ({build, names}) => build.number > 1 ? <p className="mt-3 text-sm text-muted-foreground">What is on {names.test} by then and not on {names.live} yet goes there with it.</p>
@@ -63,18 +62,18 @@ export const Publish = ({build, on, names, ask}) => { const where = 'to ' + name
 }
 
 function Left({entry: o, build, page}) {
-  const [ask, setAsk] = useState(''), menu = build.id + '-out-' + o.id + '-menu', row = build.id + '-out-' + o.id, close = () => setAsk(''), edit = page.edit(build, 'out')
-  const include = fields => edit({action: 'include', id: o.id, ...fields}, 'In the list: ' + o.name, build.id + '-out-add')
+  const [ask, setAsk] = useState(''), menu = build.id + '-out-' + o.id + '-menu', row = build.id + '-out-' + o.id, close = () => setAsk(''), save = page.saveIn(build, 'out')
+  const include = send => fields => send(build, 'out')({action: 'include', id: o.id, ...fields}, 'In the list: ' + o.name, build.id + '-out-add')
   return <li id={row} className={cn('flex items-start gap-1 py-2', page.pointed === row && pointed)}>
     <div className="min-w-0 flex-1 py-1"><p className="leading-snug wrap-anywhere"><span className="font-medium">{o.name}</span></p>
       <p className="mt-0.5 text-sm text-muted-foreground wrap-anywhere">Plan: <span className="text-foreground">{o.goes}</span></p>{o.why && <p className="mt-0.5 text-sm text-muted-foreground wrap-anywhere">Why: <span className="text-foreground">{o.why}</span></p>}<TrackerLines items={o.tracker} of={o.name}/></div>
     <RowMenu id={menu} name={o.name}>
       {!o.moved && <RowAction icon={Pencil} onSelect={() => setAsk('edit')}>Edit</RowAction>}
-      {!o.moved && <RowAction icon={Undo2} onSelect={() => build.lock ? setAsk('include') : include()}>Put it in this build</RowAction>}
+      {!o.moved && <RowAction icon={Undo2} onSelect={() => build.lock ? setAsk('include') : include(page.edit)()}>Put it in this build</RowAction>}
       <RowAction icon={Trash2} variant="destructive" onSelect={() => page.removeFrom(build, 'out')(o, build.out)}>Delete</RowAction>
     </RowMenu>
-    {ask === 'edit' && <OutDialog item={o} build={build} save={fields => edit({action: 'set', id: o.id, ...fields}, 'Saved', menu)} close={close} back={menu}/>}
-    {ask === 'include' && <IncludeDialog item={o} build={build} save={include} close={close} back={menu}/>}
+    {ask === 'edit' && <OutDialog item={o} build={build} save={fields => save({action: 'set', id: o.id, ...fields}, 'Saved', menu)} close={close} back={menu}/>}
+    {ask === 'include' && <IncludeDialog item={o} build={build} save={include(page.saveIn)} close={close} back={menu}/>}
   </li>
 }
 export function LeftOut({build, page}) {
@@ -82,7 +81,7 @@ export function LeftOut({build, page}) {
   return <Fold folds={page.folds} id={build.id + '-out'} title="Not in this build" facts={[build.out.length || 'nothing left out']} className="mt-5">
     {build.out.length ? <ul className="divide-y">{build.out.map(o => <Left key={o.id} entry={o} build={build} page={page}/>)}</ul> : <Nothing>Nothing was left out on purpose.</Nothing>}
     <Button id={build.id + '-out-add'} size="sm" variant="outline" className="mt-3 max-sm:h-11" onClick={() => setAdding(true)}><Plus/>Add something left out<span className="sr-only"> of {build.name}</span></Button>
-    {adding && <OutDialog build={build} close={() => setAdding(false)} save={fields => page.edit(build, 'out')({action: 'add', ...fields}, 'Added')}/>}</Fold>
+    {adding && <OutDialog build={build} close={() => setAdding(false)} save={fields => page.saveIn(build, 'out')({action: 'add', ...fields}, 'Added')}/>}</Fold>
 }
 
 const happened = {locked: () => 'The list was locked', unlocked: () => 'The list was unlocked', added: h => 'Added later: ' + h.name, renamed: h => `Renamed: ${h.name}, now ${h.to}`, moved: h => `Moved to ${h.to}: ${h.name}`, 'left-out': h => `Taken out: ${h.name}. Plan: ${h.to}`, merged: h => `Merged in: ${h.name}`}

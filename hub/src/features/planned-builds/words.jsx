@@ -25,7 +25,7 @@ export const forBuild = section => ['test', 'known'].includes(section)
 export function opens(link) {
   if (link.startsWith('/assets#')) return 'Open it in Asset review'
   if (link.startsWith('/mockups/')) return 'Open the mockup'
-  if (!link.startsWith('/')) return 'Open ' + new URL(link).host
+  if (!link.startsWith('/')) return URL.canParse(link) ? 'Open ' + new URL(link).host : 'Open it'
   return 'Open ' + (pages.find(([key]) => key === link.slice(1).split(/[/?#]/)[0])?.[1] || 'the page')
 }
 

@@ -7,10 +7,10 @@ import {config, root} from '../config.mjs'
 import {HubError, need, readJson, writeJson} from '../files.mjs'
 import {trackerItems} from '../project.mjs'
 import {change, describe, queue} from './rules.mjs'
-import {isPlanned} from './shape.mjs'
+import {filled, isPlanned} from './shape.mjs'
 
 const store = path.join(root, 'Planning/builds.json')
-const read = () => readJson(store, [])
+const read = () => filled(readJson(store, []))
 const revisionOf = list => createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16)
 function settings() {
   const {name, builds: {test, live}} = config(), now = new Date()

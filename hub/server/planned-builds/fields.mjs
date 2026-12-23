@@ -44,8 +44,9 @@ export function whole(sent) {
 }
 // `before` is the id of the item it goes in front of. An empty one means the end.
 export function place(list, item, before) {
-  const at = before ? list.findIndex(other => other.id === before) : -1
-  list.splice(at < 0 ? list.length : at, 0, item)
+  const at = before ? list.findIndex(other => other.id === before) : list.length
+  need(at >= 0, 'What it should go in front of is not there: ' + before, 404)
+  list.splice(at, 0, item)
 }
 export function take(list, item) {
   const at = list.indexOf(item)

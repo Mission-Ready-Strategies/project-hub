@@ -10,7 +10,7 @@ import {ConfirmDialog} from '@/components/prompt-dialog'
 import {MoveItems} from '@/components/reorder'
 import {RowAction, RowMenu} from '@/components/row-menu'
 import {formatDate, plural} from '@/lib/format'
-import {BuildDialog, MergeDialog, PublishDialog} from './dialogs'
+import {BuildDialog, DeleteDialog, MergeDialog, PublishDialog} from './dialogs'
 import {BuildItems, ForYou, Shipped, Tag} from './items'
 import {Message} from './message'
 import {Along, Checks, History, LeftOut, Publish} from './parts'
@@ -31,19 +31,20 @@ function BuildMenu({build, builds, page, ask}) {
       <RowAction icon={Rocket} onSelect={() => ask('publish-live')}>I published it to {names.live}</RowAction>
       <RowAction icon={Undo2} onSelect={act('reopen', `Not on ${names.test}: ${build.name}`)}>It did not go to {names.test}</RowAction>
     </>}
-    <RowAction icon={Trash2} variant="destructive" onSelect={() => page.remove({build: build.id}, build, builds)}>Delete</RowAction>
+    <RowAction icon={Trash2} variant="destructive" onSelect={() => ask('delete')}>Delete</RowAction>
   </RowMenu>
 }
 
-function Asked({ask, build, page, close}) {
-  const {names} = page.data, menu = build.id + '-menu', act = (body, done) => page.change({build: build.id, ...body}, done, menu), [what, on] = ask.split(/-| /)
-  if (ask === 'edit') return <BuildDialog item={build} names={names} save={fields => act({action: 'set', ...fields}, 'Saved')} close={close} back={menu}/>
+function Asked({ask, build, builds, page, close}) {
+  const {names} = page.data, menu = build.id + '-menu', act = (body, done) => page.change({build: build.id, ...body}, done, menu), save = (body, done) => page.save({build: build.id, ...body}, done, menu), [what, on] = ask.split(/-| /)
+  if (ask === 'edit') return <BuildDialog item={build} names={names} save={fields => save({action: 'set', ...fields}, 'Saved')} close={close} back={menu}/>
   if (ask === 'lock') return <ConfirmDialog title="Lock the list?" description={`${plural(build.total, 'thing')} in ${build.name}. After this, adding, taking out or moving anything needs a reason and is written down.`} confirm="Lock the list" keep="Not yet" variant="default" close={close} back={menu} onConfirm={() => act({action: 'lock'}, 'Locked: ' + build.name)}/>
   if (ask === 'unlock') return <ConfirmDialog title="Unlock the list?" description="Things can come and go without a reason until you lock it again. What was written down stays." confirm="Unlock the list" keep="Keep it locked" variant="default" close={close} back={menu} onConfirm={() => act({action: 'unlock'}, 'Unlocked: ' + build.name)}/>
+  if (ask === 'delete') return <DeleteDialog build={build} builds={builds} page={page} close={close}/>
   const merge = what === 'merge' && build.merges.find(m => 'merge ' + m.id === ask)
   if (merge) return <MergeDialog build={build} merge={merge} save={fields => page.merge(build, merge, fields)} close={close} back={menu}/>
   if (what !== 'publish') return null
-  return <PublishDialog build={build} on={on} names={names} save={({apart, ...fields}) => act({action: 'publish', on, ...fields, ...(on === 'test' && {apart: apart === 'yes'})}, `${build.name} is on ${names[on]}`)} close={close} back={menu}/>
+  return <PublishDialog build={build} on={on} names={names} save={({apart, ...fields}) => save({action: 'publish', on, ...fields, ...(on === 'test' && {apart: apart === 'yes'})}, `${build.name} is on ${names[on]}`)} close={close} back={menu}/>
 }
 
 // Its place in line. The first one goes out next.
@@ -88,6 +89,6 @@ export function Build({build, builds, page}) {
       <Facts className="text-muted-foreground" items={[tooMany(build) && <span className="text-foreground">{tooMany(build)}</span>, build.scope && <span className="text-foreground">{scope(build.scope)}</span>, build.lock && <span className="inline-flex items-center gap-1"><Lock className="size-3.5" aria-hidden/>List locked {formatDate(build.lock.at)}</span>]}/>
     </div> : !build.live && <p className="mt-2 text-sm text-muted-foreground">{build.left ? plural(build.left, 'step') + ' left before it goes to ' + names.live : 'Nothing left before it goes to ' + names.live}</p>}
     <FoldBody open={fold.open}>{planned ? <Planned build={build} page={page} names={names} ask={setAsk}/> : <Out build={build} page={page} names={names} ask={setAsk}/>}<History build={build} folds={page.folds}/></FoldBody>
-    <Asked ask={ask} build={build} page={page} close={() => setAsk('')}/>
+    <Asked ask={ask} build={build} builds={builds} page={page} close={() => setAsk('')}/>
   </li></Collapsible>
 }

@@ -23,31 +23,34 @@ function joinItems(target, from, late) {
 }
 // A tick only stands where both had it: what one build passed says nothing about the two together.
 // A step of the owner's is only ready when neither still waits.
-function joinChecks(mine, other) {
+// `beside` are the steps of the other list, because an id stands for one step in the whole build.
+function joinChecks(mine, other, beside) {
   const list = mine.map(c => {
     const twin = other.find(same(c))
     if (!twin) return {...c, done: false}
     const waiting = [c, twin].find(x => x.who === 'you' && !x.link)
     return {...c, ...(waiting && {who: 'you', link: '', waits: waiting.waits}), done: c.done && twin.done}
   })
-  for (const c of other) if (!list.some(same(c))) list.push({...made(c, checks.checks, empty.checks, list, c.id), done: false})
+  for (const c of other) if (!list.some(same(c))) list.push({...made(c, checks.checks, empty.checks, [...list, ...beside], c.id), done: false})
   return list
 }
 
 // `target` with everything of `from` in it.
 export function joined(target, from, {name, why, at}) {
   const items = joinItems(target, from, target.lock && {at, why})
+  const before = joinChecks(target.checks, from.checks, target.liveChecks)
   const out = [...target.out, ...from.out.filter(o => !target.out.some(same(o)))].filter(o => !items.some(same(o)))
   return {...target, name, date: target.date || from.date, items,
-    checks: joinChecks(target.checks, from.checks), liveChecks: joinChecks(target.liveChecks, from.liveChecks),
+    checks: before, liveChecks: joinChecks(target.liveChecks, from.liveChecks, before),
     out: out.reduce((list, o) => [...list, made(o, checks.out, empty.out, list, o.id)], []),
     lines: lineJoin(target.lines, from.lines), hidden: [...new Set([...target.hidden, ...from.hidden])],
     history: [...target.history, ...from.history, {at, what: 'merged', name: from.name, to: name, why}]}
 }
 
 // A build that goes out to testers takes in the one they had. It keeps its own name and its own steps before that, and
-// what was a known issue before is not carried on: the new build says itself what is still wrong.
-export const tookIn = (target, old, how) => ({...joined(target, {...old, lines: old.lines.filter(l => l.section !== 'known')}, how), checks: target.checks})
+// what was a known issue before is not carried on: the new build says itself what is still wrong. Nobody added those pieces to
+// its list, so none of them comes late to it.
+export const tookIn = (target, old, how) => ({...joined({...target, lock: null}, {...old, lines: old.lines.filter(l => l.section !== 'known')}, how), checks: target.checks, lock: target.lock})
 
 // "Desk lamp + Job board" and "Shop upgrades" are "Desk lamp + Job board + Shop upgrades" until someone shortens it.
 const joinedName = (target, from) => [...new Set([...target.name.split(' + '), ...from.name.split(' + ')])].join(' + ').slice(0, 120)

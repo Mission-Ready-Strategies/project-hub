@@ -87,6 +87,7 @@ export function buildCommands({ask, call, say, must, options, rest}) {
     async item() {
       const [target, name] = rest, fields = itemFields()
       must(name || target?.includes('/'), 'Usage: build item <build> "name", or build item <build>/<item> --who us')
+      must(!name || !target.includes('/'), 'That item is in the list already. Its new name goes after --name: build item ' + target + ' --name "' + name + '"')
       if (options.to) { await change(target, 'items', {action: 'drop', to: options.to, reason: options.why}); return say('Moved to ' + options.to + '.') }
       if (name) return say(`Added ${target}/${(await change(target, 'items', {...fields, action: 'add', name, blocked: options.blocked, reason: options.why})).id}`)
       must(given(fields) || options.before, 'Say what to change, such as --who us')
@@ -114,6 +115,7 @@ export function buildCommands({ask, call, say, must, options, rest}) {
     async drop() {
       const [target, name] = rest, {goes, why: reason} = options
       must(name || target?.includes('/'), 'Usage: build drop <build>/<item> --goes "the build after"')
+      must(!name || !target.includes('/'), 'Say either the item, or the build and the name of something that was never in its list')
       if (name) await change(target, 'out', {action: 'add', name, goes: must(goes, 'Say where it goes instead: --goes "the build after"'), tracker: list(options.tracker)})
       else await change(target, 'items', {action: 'drop', goes, reason})
       say('Not in this build.')

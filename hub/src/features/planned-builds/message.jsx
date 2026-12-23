@@ -30,7 +30,6 @@ function ToCopy({text, name, note, children}) {
 // One line in the editor. `line.id` also says whose it is, so every row on the page has its own.
 function Line({line: l, rows, build, page, live, editable}) {
   const [edit, setEdit] = useState(false), scope = `${build.id}-${live ? 'live' : 'test'}-lines-`, menu = scope + l.id + '-menu'
-  const act = (fields, done, focus = menu) => page.change({build: build.id, list: 'lines', of: l.of, id: l.line, ...fields}, done, focus)
   return <li className="flex items-start gap-1 py-1.5">
     <div className="min-w-0 flex-1 py-1">
       <p className={'text-sm wrap-anywhere ' + (l.draft || l.hidden ? 'text-muted-foreground' : '')}>{l.text}</p>
@@ -43,7 +42,7 @@ function Line({line: l, rows, build, page, live, editable}) {
       <RowAction icon={Pencil} onSelect={() => setEdit(true)}>Edit</RowAction>
       <RowAction icon={Trash2} variant="destructive" onSelect={() => page.remove({build: build.id, list: 'lines', of: l.of, id: l.line}, l, rows, scope)}>Delete</RowAction>
     </RowMenu>}
-    {edit && <LineDialog item={l} build={build} save={fields => act({action: 'set', ...fields}, 'Saved')} close={() => setEdit(false)} back={menu}/>}
+    {edit && <LineDialog item={l} build={build} save={fields => page.save({build: build.id, list: 'lines', of: l.of, id: l.line, action: 'set', ...fields}, 'Saved', menu)} close={() => setEdit(false)} back={menu}/>}
   </li>
 }
 // While a build waits in line its lines are written under the message for testers. Once testers have it, that one stays as it was
@@ -57,7 +56,7 @@ function Lines({build, page, live}) {
       <h6 className="text-sm font-semibold">{word}</h6><ul aria-label={`${word}, ${live ? 'public message' : 'message for testers'} of ${build.name}`} className="divide-y">{list.map(l => <Line key={l.id} line={l} rows={list} {...{build, page, live, editable}}/>)}</ul></div>)}
     {silent.length > 0 && <p className="mt-2 text-sm text-muted-foreground wrap-anywhere">Nothing written yet about: {silent.join(', ')}</p>}
     {editable && <Button id={scope + 'add'} size="sm" variant="outline" className="mt-3 max-sm:h-11" onClick={() => setAdding(true)}><Plus/>Add line<span className="sr-only"> to the message of {build.name}</span></Button>}
-    {adding && <LineDialog build={build} close={() => setAdding(false)} save={({of = '', ...fields}) => page.edit(build, 'lines')({action: 'add', of, ...fields}, 'Added')}/>}
+    {adding && <LineDialog build={build} close={() => setAdding(false)} save={({of = '', ...fields}) => page.saveIn(build, 'lines')({action: 'add', of, ...fields}, 'Added')}/>}
   </div>
 }
 

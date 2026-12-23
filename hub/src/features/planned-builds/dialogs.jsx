@@ -1,6 +1,7 @@
 import {Hand, Users} from 'lucide-react'
 import {useProject} from '@/app/project'
 import {FormDialog} from '@/components/form-dialog'
+import {ConfirmDialog} from '@/components/prompt-dialog'
 import {TrackerPicks} from '@/features/work/tracker-picks'
 import {plural} from '@/lib/format'
 import {forBuild, isPlanned, sections, stagesFor} from './words'
@@ -20,6 +21,9 @@ const lockedHelp = 'The list is locked, so this is written down with today\'s da
 export const BuildDialog = ({item, names, ...props}) => <FormDialog item={item} title={item ? 'Edit build' : 'Add a build'} confirm={item ? 'Save' : 'Add build'}
   description={`A few finished pieces that go out together. It waits in line, goes to ${names.test}, and then to ${names.live}.`}
   fields={[{...nameField, help: 'What is in it, such as Desk lamp + Job board. Two or three main things, with + between them.'}, dateField]} {...props}/>
+
+export const DeleteDialog = ({build, builds, page, close}) => <ConfirmDialog title={'Delete ' + build.name + '?'} description="Everything in it goes with it: its list, its steps and its message lines. You can undo it until you close the message about it or leave the page."
+  confirm="Delete build" close={close} back={build.id + '-menu'} onConfirm={() => page.remove({build: build.id}, build, builds)}/>
 
 // `stage` opens it for that stage: choosing Blocked in the list asks what blocks it.
 export function ItemDialog({item, build, ...props}) {

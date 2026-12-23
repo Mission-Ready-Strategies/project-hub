@@ -9,6 +9,7 @@ import {createInterface} from 'node:readline/promises'
 import {parseArgs} from 'node:util'
 import {npm, root} from '../hub/server/config.mjs'
 import {readJson, writeJson} from '../hub/server/files.mjs'
+import {filled} from '../hub/server/planned-builds/shape.mjs'
 
 const {values} = parseArgs({options: {
   name: {type: 'string'}, tagline: {type: 'string'}, owner: {type: 'string'}, port: {type: 'string'},
@@ -61,6 +62,12 @@ function markSample() {
 const sample = readJson(sampleFile, {files: {}, items: {}, builds: {}, notes: []})
 const hasSample = () => Object.keys(sample.files).some(f => fs.existsSync(at(f)))
 function clearSample() {
+  // Everything is read before anything is deleted, so a file that can't be read leaves the sample as it was.
+  let builds
+  try {
+    const written = readJson(at('Planning/builds.json'), [])
+    builds = filled(written).filter((_, n) => sample.builds[written[n].id] !== buildHash(written[n]))
+  } catch (e) { stop(e.message + '\nNothing of the sample was deleted.') }
   const kept = [], reviews = readJson(at('Planning/reviews.json'), {}), project = readJson(at('Planning/project.json'), {})
   for (const [name, {files, subjects = []}] of Object.entries(pieces)) {
     const there = files.filter(f => fs.existsSync(at(f)))
@@ -79,7 +86,6 @@ function clearSample() {
   }
   let items = project.items || []
   const shipped = i => sample.items[i.id] === itemHash(i)
-  const builds = readJson(at('Planning/builds.json'), []).filter(b => sample.builds[b.id] !== buildHash(b))
   if (builds.some(b => sample.builds[b.id])) kept.push('Builds')
   // A sample milestone or goal that holds something of yours stays with it, and so does what a build of yours is made of.
   const wanted = new Set([...items.filter(i => !shipped(i)).map(i => i.id), ...builds.flatMap(b => [...b.items, ...b.out]).flatMap(i => [...i.tracker, i.milestone])])
