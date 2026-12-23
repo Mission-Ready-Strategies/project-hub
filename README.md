@@ -17,6 +17,7 @@ Everything is stored as plain files in your project. There is no account, no dat
 | **Mockups** | HTML pages and pictures on a phone or a desktop. |
 | **Store art** | The icon, thumbnails, ads and badges for your store page, side by side the way people see them. |
 | **Sounds** | Every sound with what it is for, played one by one or in a row. |
+| **Agent eyes** | The pictures Claude's agents look at, newest first: screenshots, renders, pages in a browser. Zoom in, read what the agent said before it, or send one to Mockups and draw on it. |
 | **Notes** | Draw on any of these and write what should change. The note keeps the camera, the part, the screen and a picture of your marks. |
 | **Rules** | The short list every agent reads before it starts. Notes that keep coming back become rules. |
 | **Tracker** | Goals, milestones, tasks, issues and playtests, with documents beside them. |
@@ -84,7 +85,7 @@ The queue starts paused. Nothing runs until you turn it on.
 | `Planning/Documents/` | Markdown documents |
 | `Planning/project.json` | The tracker |
 | `hub.config.json` | Name, port, agents, Blender and triangle budgets |
-| `.hub/` | Logs and queue state for this computer. Not committed. |
+| `.hub/` | Logs, queue state and the pictures of Agent eyes, for this computer. Not committed. |
 
 An `asset.json` looks like this. Models are `.glb` or `.gltf`; pictures, sound and video work as well.
 
@@ -153,6 +154,7 @@ The hub listens on your computer only, and other websites cannot read from it or
 - **From your phone.** The hub has no password. If you share it over a private network such as Tailscale, use `tailscale serve`, add the address to `allowedHosts`, and remember that anyone on that network can then start agents.
 
 - **The Agents page reads Claude Code's own files.** For sessions opened in this folder it shows each subagent's name, model and last words. Nothing is copied or sent anywhere.
+- **So does Agent eyes, and only while its page is open.** It looks at sessions opened in this folder and no others, and keeps copies of their pictures in `.hub/eyes`, up to 200 MB; nothing is sent anywhere.
 
 ## Changing the hub
 

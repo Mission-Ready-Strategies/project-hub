@@ -11,6 +11,8 @@ import {agentAct, agentFile, agentLog, agents, draft, tick} from './server/agent
 import {buildAct, builds, takeAsked} from './server/builds.mjs'
 import {assetFile, assets, mockupFile, mockupName, mockups, publicAsset} from './server/catalog.mjs'
 import {config, root} from './server/config.mjs'
+import {eyes, eyesAct} from './server/eyes/index.mjs'
+import {pictureFile} from './server/eyes/pictures.mjs'
 import {HubError, types, writeJson} from './server/files.mjs'
 import {buildLog, hubFile} from './server/line.mjs'
 import {mine} from './server/own.mjs'
@@ -26,7 +28,7 @@ const port = Number(process.env.PORT || config().port)
 const at = file => path.join(hub, file)
 const fingerprint = file => Math.round(fs.statSync(file, {throwIfNoEntry: false})?.mtimeMs || 0).toString(36)
 const built = () => fingerprint(at('dist/app.js')) + fingerprint(at('dist/app.css'))
-const pages = new Set(['', 'agents', 'builds', 'tracker', 'milestones', 'goals', 'assets', 'store-art', 'sounds', 'notes', 'feedback', 'playground', 'mockups', 'documents', 'rules', ...mine.pages])
+const pages = new Set(['', 'agents', 'builds', 'tracker', 'milestones', 'goals', 'assets', 'store-art', 'sounds', 'notes', 'feedback', 'playground', 'mockups', 'eyes', 'documents', 'rules', ...mine.pages])
 
 const about = () => { const {name, tagline, reviewer, lead, auditFirst, unit, feedback, rules} = config(); return {name, tagline, reviewer, lead, auditFirst, unit, files: {notes: feedback + '/notes.md', rules}, built: built()} }
 const review = () => { const records = reviews(), {list, problems} = assets(); return {...about(), assets: list.map(publicAsset), mockups: mockups().map(({local, ...m}) => ({...m, name: mockupName(m.file)})), reviews: records, problems} }
@@ -42,6 +44,7 @@ const get = {
   '/api/agents': agents,
   '/api/agents/draft': query => draft(query.get('id')),
   '/api/builds': builds,
+  '/api/eyes': eyes,
   '/api/playground': playground,
   '/api/sounds': sounds,
   ...mine.get,
@@ -51,6 +54,7 @@ const post = {
   '/api/rules': saveRule,
   '/api/agents': agentAct,
   '/api/builds': buildAct,
+  '/api/eyes': eyesAct,
   '/api/approve': body => ({...approveMany(body.items, body.by), ...review()}),
   ...mine.post,
 }
@@ -75,6 +79,7 @@ function local(p, query) {
   if (first === 'files') return assetFile(rest[0], rest[1] || '')
   if (first === 'before' && rest.length > 1) return beforeFile(rest.slice(0, -1).join('/'), rest.at(-1).replace(/\..*$/, ''))
   if (first === 'mockup-files') return mockupFile(tail)
+  if (first === 'eyes-files') return pictureFile(tail)
   if (first === 'ui' && rest[0] === 'live') return kitFile(rest.slice(1).join('/'))
   if (first === 'shots') return /^[\w-]+\.(jpg|png)$/.test(tail) ? path.join(shots, tail) : null
   if (first === 'dist' && /^app\.(js|css)$/.test(tail)) return at('dist/' + tail)
