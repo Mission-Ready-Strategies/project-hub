@@ -2,7 +2,8 @@ import {cn} from '@/lib/utils'
 
 // Shared page frame for every workspace page: one width, one rhythm.
 export function PageBody({className, children}) {
-  return <div className="hub-page min-h-0 flex-1 overflow-y-auto">
+  // It is the frame for text that only a screen reader gets: without "relative" that text would make the window behind it scroll too.
+  return <div className="hub-page relative min-h-0 flex-1 overflow-y-auto">
     <div className={cn('@container mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8', className)}>{children}</div>
   </div>
 }
@@ -23,6 +24,8 @@ export function SectionHeader({title, children}) {
     {children}
   </div>
 }
+
+export const Nothing = ({children}) => <p className="py-4 text-muted-foreground">{children}</p>
 
 export function Toolbar({className, children}) {
   return <div className={cn('mb-4 flex flex-wrap items-center gap-2', className)}>{children}</div>

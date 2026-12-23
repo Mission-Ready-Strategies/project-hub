@@ -1,0 +1,416 @@
+[
+  {
+    "id": "empty-workshop",
+    "name": "Empty workshop",
+    "date": null,
+    "items": [
+      {
+        "id": "the-workshop-to-walk-around-in",
+        "name": "The workshop to walk around in",
+        "stage": "ready",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [],
+        "milestone": "",
+        "lines": [
+          {
+            "id": "a-repair-shop-with-a-counter-a-workbench",
+            "section": "additions",
+            "text": "A repair shop with a counter, a workbench and a street outside"
+          }
+        ]
+      },
+      {
+        "id": "door-that-opens-by-itself",
+        "name": "Door that opens by itself",
+        "stage": "ready",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [],
+        "milestone": "",
+        "lines": [
+          {
+            "id": "the-shop-door-opens-when-you-walk-up-to",
+            "section": "additions",
+            "text": "The shop door opens when you walk up to it"
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "id": "everything-in-the-list-is-in-the-build",
+        "name": "Everything in the list is in the build",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": true,
+        "done": false
+      },
+      {
+        "id": "the-whole-build-was-tried-once-all",
+        "name": "The whole build was tried once, all together",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": false,
+        "done": true
+      }
+    ],
+    "liveChecks": [
+      {
+        "id": "testers-are-happy-with-it",
+        "name": "Testers are happy with it",
+        "who": "you",
+        "waits": "testers trying it",
+        "link": "",
+        "auto": false,
+        "done": true
+      }
+    ],
+    "out": [],
+    "lines": [],
+    "hidden": [],
+    "history": [],
+    "was": [],
+    "lock": null,
+    "test": {
+      "version": "0.1.0",
+      "at": "2026-01-02"
+    },
+    "live": {
+      "version": "0.1.0",
+      "at": "2026-01-02",
+      "with": ""
+    },
+    "messages": {
+      "test": {
+        "text": "**Test update: January 2, 2026**\n\n**Additions**\n- A repair shop with a counter, a workbench and a street outside\n- The shop door opens when you walk up to it"
+      },
+      "live": {
+        "text": "**Project Hub update: January 2, 2026**\n\n**Additions**\n- A repair shop with a counter, a workbench and a street outside\n- The shop door opens when you walk up to it"
+      }
+    },
+    "merged": null
+  },
+  {
+    "id": "toolbox-shop-sounds",
+    "name": "Toolbox + Shop sounds",
+    "date": null,
+    "items": [
+      {
+        "id": "toolbox",
+        "name": "Toolbox",
+        "stage": "ready",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [
+          "t-toolbox"
+        ],
+        "milestone": "ms-first",
+        "lines": [
+          {
+            "id": "a-red-toolbox-beside-the-workbench-with",
+            "section": "additions",
+            "text": "A red toolbox beside the workbench, with drawers that open"
+          }
+        ]
+      },
+      {
+        "id": "shop-sounds",
+        "name": "Shop sounds",
+        "stage": "ready",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [],
+        "milestone": "",
+        "lines": [
+          {
+            "id": "sounds-for-the-door-bell-the-drawers-and",
+            "section": "additions",
+            "text": "Sounds for the door bell, the drawers and the lamp"
+          },
+          {
+            "id": "fixed-the-door-bell-ringing-twice",
+            "section": "fixes",
+            "text": "Fixed the door bell ringing twice"
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "id": "everything-in-the-list-is-in-the-build",
+        "name": "Everything in the list is in the build",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": true,
+        "done": false
+      },
+      {
+        "id": "the-whole-build-was-tried-once-all",
+        "name": "The whole build was tried once, all together",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": false,
+        "done": true
+      }
+    ],
+    "liveChecks": [
+      {
+        "id": "testers-are-happy-with-it",
+        "name": "Testers are happy with it",
+        "who": "you",
+        "waits": "testers trying it",
+        "link": "",
+        "auto": false,
+        "done": false
+      }
+    ],
+    "out": [],
+    "lines": [
+      {
+        "id": "open-the-toolbox-from-both-sides-of-the",
+        "section": "test",
+        "text": "Open the toolbox from both sides of the bench"
+      }
+    ],
+    "hidden": [],
+    "history": [],
+    "was": [],
+    "lock": null,
+    "test": {
+      "version": "0.2.0",
+      "at": "2026-01-05"
+    },
+    "live": null,
+    "messages": {
+      "test": {
+        "text": "**Test update: January 5, 2026**\n\n**Additions**\n- A red toolbox beside the workbench, with drawers that open\n- Sounds for the door bell, the drawers and the lamp\n\n**Fixes**\n- Fixed the door bell ringing twice\n\n**Please test**\n- Open the toolbox from both sides of the bench"
+      }
+    },
+    "merged": null
+  },
+  {
+    "id": "desk-lamp-job-board",
+    "name": "Desk lamp + Job board",
+    "date": null,
+    "items": [
+      {
+        "id": "desk-lamp-in-four-parts",
+        "name": "Desk lamp in four parts",
+        "stage": "building",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [
+          "t-lamp"
+        ],
+        "milestone": "ms-first",
+        "lines": [
+          {
+            "id": "a-desk-lamp-to-repair-in-four-parts",
+            "section": "additions",
+            "text": "A desk lamp to repair, in four parts"
+          }
+        ]
+      },
+      {
+        "id": "job-board-screen",
+        "name": "Job board screen",
+        "stage": "review",
+        "blocked": "",
+        "who": "you",
+        "link": "/mockups/job-board.html",
+        "alone": false,
+        "tracker": [
+          "t-board"
+        ],
+        "milestone": "ms-first",
+        "lines": [
+          {
+            "id": "a-job-board-that-shows-who-is-waiting",
+            "section": "additions",
+            "text": "A job board that shows who is waiting and what they pay"
+          }
+        ]
+      },
+      {
+        "id": "step-list-on-small-phones",
+        "name": "Step list on small phones",
+        "stage": "blocked",
+        "blocked": "Where the action button moves to",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [
+          "i-steps"
+        ],
+        "milestone": "ms-first",
+        "lines": [
+          {
+            "id": "fixed-the-step-list-covering-the",
+            "section": "fixes",
+            "text": "Fixed the step list covering the workbench on small phones"
+          }
+        ]
+      },
+      {
+        "id": "till-that-shows-the-pay",
+        "name": "Till that shows the pay",
+        "stage": "in-build",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [],
+        "milestone": "",
+        "lines": [
+          {
+            "id": "the-till-shows-what-a-repair-pays-before",
+            "section": "changes",
+            "text": "The till shows what a repair pays before you take it"
+          }
+        ]
+      }
+    ],
+    "checks": [
+      {
+        "id": "everything-in-the-list-is-in-the-build",
+        "name": "Everything in the list is in the build",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": true,
+        "done": false
+      },
+      {
+        "id": "the-whole-build-was-tried-once-all",
+        "name": "The whole build was tried once, all together",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": false,
+        "done": false
+      }
+    ],
+    "liveChecks": [
+      {
+        "id": "testers-are-happy-with-it",
+        "name": "Testers are happy with it",
+        "who": "you",
+        "waits": "testers trying it",
+        "link": "",
+        "auto": false,
+        "done": false
+      }
+    ],
+    "out": [
+      {
+        "id": "five-people-repair-a-lamp",
+        "name": "Five people repair a lamp",
+        "stage": "not-started",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [
+          "p-first"
+        ],
+        "milestone": "",
+        "lines": [],
+        "goes": "A playtest of its own, once this build is out",
+        "to": "",
+        "why": ""
+      }
+    ],
+    "lines": [
+      {
+        "id": "take-the-lamp-apart-on-a-phone",
+        "section": "test",
+        "text": "Take the lamp apart on a phone"
+      }
+    ],
+    "hidden": [],
+    "history": [],
+    "was": [],
+    "lock": null,
+    "test": null,
+    "live": null,
+    "messages": {},
+    "merged": null
+  },
+  {
+    "id": "shop-upgrades",
+    "name": "Shop upgrades",
+    "date": null,
+    "items": [
+      {
+        "id": "six-shop-upgrades-with-prices",
+        "name": "Six shop upgrades with prices",
+        "stage": "not-started",
+        "blocked": "",
+        "who": "us",
+        "link": "",
+        "alone": false,
+        "tracker": [
+          "t-upgrades"
+        ],
+        "milestone": "ms-shop",
+        "lines": []
+      }
+    ],
+    "checks": [
+      {
+        "id": "everything-in-the-list-is-in-the-build",
+        "name": "Everything in the list is in the build",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": true,
+        "done": false
+      },
+      {
+        "id": "the-whole-build-was-tried-once-all",
+        "name": "The whole build was tried once, all together",
+        "who": "us",
+        "waits": "",
+        "link": "",
+        "auto": false,
+        "done": false
+      }
+    ],
+    "liveChecks": [
+      {
+        "id": "testers-are-happy-with-it",
+        "name": "Testers are happy with it",
+        "who": "you",
+        "waits": "testers trying it",
+        "link": "",
+        "auto": false,
+        "done": false
+      }
+    ],
+    "out": [],
+    "lines": [],
+    "hidden": [],
+    "history": [],
+    "was": [],
+    "lock": null,
+    "test": null,
+    "live": null,
+    "messages": {},
+    "merged": null
+  }
+]

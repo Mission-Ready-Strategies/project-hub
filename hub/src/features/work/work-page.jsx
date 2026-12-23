@@ -14,12 +14,11 @@ import {StatusMark} from '@/components/status-mark'
 import {Facts} from '@/components/facts'
 import {itemKinds, itemStatuses} from '@/components/record-editor'
 import {formatDate, matches} from '@/lib/format'
-import {Progress} from './progress'
+import {Progress, isWork} from './progress'
 
-const fixedKind = {goals: 'Goal', milestones: 'Milestone'}
+const fixedKind = {milestones: 'Milestone'}
 const all = 'all'
 const emptyWords = {
-  goals: 'A goal says what has to be true for the project to have worked.',
   milestones: 'A milestone is a step you can show someone. Tasks belong to one.',
   tracker: 'Add the tasks, issues and playtests you want to keep an eye on.',
 }
@@ -43,7 +42,7 @@ export function WorkPage({route}) {
     <PageState data={data} error={error}>{data && (() => {
       const parents = data.items.filter(x => x.kind === parentKind)
       const titleOf = id => data.items.find(i => i.id === id)?.title
-      const here = data.items.filter(x => fixed ? x.kind === fixed : !['Goal', 'Milestone'].includes(x.kind))
+      const here = data.items.filter(x => fixed ? x.kind === fixed : isWork(x))
       const list = here.filter(x =>
         (status === all || x.status === status) && (kind === all || x.kind === kind) &&
         (parent === all || x.parent === parent) && matches(x, query))
@@ -55,7 +54,7 @@ export function WorkPage({route}) {
           <SearchInput label={'Search ' + route.title.toLowerCase()} value={query} onChange={setQuery}/>
           {!fixed && <Filter label="All types" value={kind} onChange={setKind} options={itemKinds.slice(0, 3).map(k => [k, k])}/>}
           <Filter label="All statuses" value={status} onChange={setStatus} options={itemStatuses.map(s => [s, s])}/>
-          {route.page !== 'goals' && <Filter label={'All ' + parentKind.toLowerCase() + 's'} value={parent} onChange={setParent} options={parents.map(p => [p.id, p.title])}/>}
+          <Filter label={'All ' + parentKind.toLowerCase() + 's'} value={parent} onChange={setParent} options={parents.map(p => [p.id, p.title])}/>
         </Toolbar>
         {!list.length ? <Empty className="border py-12">
           <EmptyHeader><EmptyTitle>{here.length ? 'Nothing matches' : 'No ' + (fixed ? fixed.toLowerCase() : 'item') + 's yet'}</EmptyTitle>

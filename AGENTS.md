@@ -33,5 +33,6 @@ The owner approves work in the hub. Never approve it for them, and never mark a 
 - Check finished work against its brief, the notes and the rules before the owner sees it. When `auditFirst` is on, pass it with `node tools/hub.mjs asset ready <id>`; otherwise send it back with a note.
 - When a note says something a rule should have caught, sharpen that rule. When the same kind of note comes up twice, add one: `node tools/hub.mjs rule add "Title" --body "What to do and how to check it" --from "Toolbox, note 3"`.
 - Keep the tracker true: `node tools/hub.mjs item update <id> --status done`.
+- Keep the builds true too: `node tools/hub.mjs build stage <build>/<item> ready`, and a line for the update message with `build line`. Only pieces that can go out by themselves join a build. The owner locks lists, publishes and ticks their own steps; never do those for them.
 
 `node tools/hub.mjs` lists everything it can do.

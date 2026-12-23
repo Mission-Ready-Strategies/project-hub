@@ -32,13 +32,14 @@ export function PromptDialog({title, description, label, initial = '', optional,
   </Dialog>
 }
 
-export function ConfirmDialog({title, description, confirm, keep = 'Keep it', onConfirm, close}) {
+// `back` is the button that gets the keyboard back, for one opened from a menu.
+export function ConfirmDialog({title, description, confirm, keep = 'Keep it', variant = 'destructive', onConfirm, close, back}) {
   return <AlertDialog open onOpenChange={open => { if (!open) close() }}>
-    <AlertDialogContent>
+    <AlertDialogContent onCloseAutoFocus={e => { if (back) { e.preventDefault(); document.getElementById(back)?.focus() } }}>
       <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription>{description}</AlertDialogDescription></AlertDialogHeader>
       <AlertDialogFooter>
         <AlertDialogCancel>{keep}</AlertDialogCancel>
-        <AlertDialogAction variant="destructive" onClick={onConfirm}>{confirm}</AlertDialogAction>
+        <AlertDialogAction variant={variant} onClick={onConfirm}>{confirm}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>

@@ -1,4 +1,4 @@
-import {Blocks, Bot, Box, ClipboardList, Files, Images, LayoutDashboard, MessageSquareText, Milestone, MonitorPlay, MonitorSmartphone, Ruler, Target, Volume2} from 'lucide-react'
+import {Blocks, Bot, Box, ClipboardList, Files, Images, LayoutDashboard, MessageSquareText, Milestone, MonitorPlay, MonitorSmartphone, PackageCheck, Ruler, Target, Volume2} from 'lucide-react'
 import {moved as ownMoves, pages as ownPages} from '@/own'
 
 export const navigation = [
@@ -8,6 +8,7 @@ export const navigation = [
     ['goals', 'Goals', Target],
     ['milestones', 'Milestones', Milestone],
     ['tracker', 'Tracker', ClipboardList],
+    ['planned-builds', 'Builds', PackageCheck],
     ['builds', 'Blender builds', Blocks],
   ]],
   ['Review', [

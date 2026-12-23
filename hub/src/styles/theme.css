@@ -220,13 +220,13 @@ html, body { background: var(--background); }
 [data-slot="calendar"] .rdp-nav { pointer-events: none; }
 [data-slot="calendar"] .rdp-nav button { pointer-events: auto; }
 @media (any-pointer: coarse) {
-  .hub-page [data-slot="checkbox"] {
+  :is(.hub-page, [role="dialog"]) [data-slot="checkbox"] {
     border: 14px solid transparent;
     background-clip: padding-box;
     box-shadow: none;
     position: relative;
   }
-  .hub-page [data-slot="checkbox"]::after {
+  :is(.hub-page, [role="dialog"]) [data-slot="checkbox"]::after {
     content: "";
     position: absolute;
     inset: 0;

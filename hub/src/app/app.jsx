@@ -11,6 +11,8 @@ import {currentRoute, stagePages} from './routes'
 import {SearchContext} from './top-bar'
 import {CommandSearch} from '@/features/search/command-search'
 import {Overview} from '@/features/overview/overview'
+import {Goals} from '@/features/goals/goals'
+import {PlannedBuilds} from '@/features/planned-builds/planned-builds'
 import {WorkPage} from '@/features/work/work-page'
 import {Documents} from '@/features/documents/documents'
 import {AssetReview} from '@/features/assets/asset-review'
@@ -25,7 +27,7 @@ import {StoreArt} from '@/features/store-art/store-art'
 import {pages as ownPages} from '@/own'
 
 const screens = {
-  '': Overview, agents: Agents, builds: Builds, tracker: WorkPage, milestones: WorkPage, goals: WorkPage,
+  '': Overview, agents: Agents, builds: Builds, tracker: WorkPage, milestones: WorkPage, goals: Goals, 'planned-builds': PlannedBuilds,
   assets: AssetReview, playground: Playground, mockups: Mockups, 'store-art': StoreArt, sounds: Sounds, notes: NotesPage, rules: Rules, documents: Documents,
   ...Object.fromEntries(ownPages.map(p => [p.id, p.screen])),
 }

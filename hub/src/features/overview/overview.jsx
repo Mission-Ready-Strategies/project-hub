@@ -8,7 +8,8 @@ import {openNotes, useReview} from '@/app/review'
 import {Facts} from '@/components/facts'
 import {PageBody, PageHeader, SectionHeader} from '@/components/page'
 import {StatusMark, runStatuses} from '@/components/status-mark'
-import {Progress} from '@/features/work/progress'
+import {readyForYou} from '@/features/planned-builds/words'
+import {Progress, isWork} from '@/features/work/progress'
 import {useLive} from '@/hooks/use-live'
 import {duration, formatDate, plural} from '@/lib/format'
 import {cn} from '@/lib/utils'
@@ -80,7 +81,7 @@ function Goal({title, goal, milestones, items, edit}) {
 export function Overview() {
   const {name, tagline, assets, mockups, reviews, lead, auditFirst} = useReview()
   const {data, edit} = useProject()
-  const {data: team} = useLive('/api/agents', 5000), {data: line} = useLive('/api/builds', 5000)
+  const {data: team} = useLive('/api/agents', 5000), {data: line} = useLive('/api/builds', 5000), {data: planned} = useLive('/api/planned-builds', 10000)
   const now = team?.now || Date.now()
   // What came in last is first in line.
   const frames = Object.entries(reviews).filter(([, r]) => r.status === 'Ready for review' && r.type !== 'gone').map(([id, r]) => ({
@@ -90,13 +91,16 @@ export function Overview() {
   })).toSorted((a, b) => b.at.localeCompare(a.at) || a.name.localeCompare(b.name))
   const audits = Object.values(reviews).filter(r => r.status === 'Waiting for audit').length
   const open = Object.values(reviews).reduce((n, r) => n + openNotes(r).length, 0), noted = Object.values(reviews).filter(r => openNotes(r).length).length
-  const items = data?.items || [], work = items.filter(i => !['Goal', 'Milestone'].includes(i.kind))
+  const items = data?.items || [], work = items.filter(isWork)
   const goals = items.filter(i => i.kind === 'Goal'), loose = items.filter(i => i.kind === 'Milestone' && !goals.some(g => g.id === i.parent))
   const blocked = items.filter(i => i.status === 'Blocked'), active = work.filter(i => i.status === 'In progress')
   const agents = team?.agents || [], running = agents.filter(a => a.status === 'running'), held = agents.filter(a => a.status === 'held')
   const recent = agents.filter(a => a.status === 'failed' && now - a.ended < 864e5), back = agents.filter(a => a.status === 'review')
   const queued = agents.filter(a => a.status === 'queued' && a.source === 'brief').length
-  const waits = held.length + blocked.length + recent.length + (back.length ? 1 : 0) + (open ? 1 : 0) + (auditFirst && audits ? 1 : 0) + (queued && !team.queue.on ? 1 : 0) + (line?.asked ? 1 : 0)
+  // The owner's steps for a build, once there is something to open, and publishing it when all else is done.
+  const steps = (planned?.list || []).filter(b => b.step !== 'merged').flatMap(b => [...readyForYou(b).map(s => ({id: b.id + s.id, title: s.name, href: s.link, detail: 'Ready for you, for ' + b.name})),
+    ...(b.publish ? [{id: b.id, title: `Publish ${b.name} to ${planned.names[b.publish]}`, href: '/planned-builds/' + b.id, detail: 'Everything else is done'}] : [])])
+  const waits = steps.length + held.length + blocked.length + recent.length + (back.length ? 1 : 0) + (open ? 1 : 0) + (auditFirst && audits ? 1 : 0) + (queued && !team.queue.on ? 1 : 0) + (line?.asked ? 1 : 0)
   // "Name: what it is" reads as a title with its line underneath.
   const [, title, words] = data?.overview.match(/^([^:\n]{2,60}): ([\s\S]+)$/) || [, name, data?.overview || tagline]
   return <>
@@ -120,6 +124,7 @@ export function Overview() {
           <section>
             <SectionHeader title="Waiting on someone"/>
             {waits ? <ItemGroup className="divide-y">
+              {steps.map(s => <Row key={s.id} icon={Hand} href={s.href} title={s.title} detail={s.detail}/>)}
               {queued > 0 && !team.queue.on && <Row icon={Bot} href="/agents" title={plural(queued, 'brief') + ' in a paused queue'} detail="Turn the queue on to start"/>}
               {line?.asked > 0 && <Row icon={Hand} href="/builds" title={plural(line.asked, 'ChatGPT build') + ' waiting for your OK'} detail="Its sandbox stops Blender"/>}
               {blocked.map(i => <Row key={i.id} icon={Ban} onClick={() => edit('items', i)} title={i.title} detail={i.kind + ', blocked'} note={i.notes}/>)}

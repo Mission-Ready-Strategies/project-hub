@@ -22,6 +22,8 @@ function documents() {
 }
 const tracker = () => { const data = readJson(store, {}); return {overview: data.overview || '', items: Array.isArray(data.items) ? data.items : []} }
 
+export const trackerItems = () => tracker().items
+
 export function project() {
   const data = tracker()
   return {...data, documents: documents(), start: config().startDocument, revisions: {items: hash(JSON.stringify(data))}}
@@ -46,7 +48,7 @@ function saveDocument({revision, record}) {
   write(path.join(folder, name + '.md'), markdown + '\n')
 }
 
-function saveItem({revision, record, remove}) {
+function saveItem({revision, record, remove, action, before}) {
   const data = tracker(), list = data.items
   // The command line sends no revision and changes one item at a time.
   if (revision !== undefined && revision !== hash(JSON.stringify(data))) conflict()
@@ -55,6 +57,13 @@ function saveItem({revision, record, remove}) {
   if (remove) {
     need(old && !list.some(r => r.parent === old.id), 'Move or delete the items inside it first')
     list.splice(at, 1)
+  } else if (action === 'move') {
+    // The order of the file is the order on the pages. `before` is the item it goes in front of; an empty one means the end.
+    need(old, 'Say which item to move')
+    list.splice(at, 1)
+    const to = before ? list.findIndex(r => r.id === before) : list.length
+    need(to >= 0, 'The item to put it in front of is not here any more', 404)
+    list.splice(to, 0, old)
   } else {
     const merged = {status: 'Queued', kind: 'Task', ...old, ...record}
     const item = {id: old?.id || randomUUID().slice(0, 8), updatedAt: new Date().toISOString()}

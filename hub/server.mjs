@@ -14,6 +14,7 @@ import {config, root} from './server/config.mjs'
 import {HubError, types, writeJson} from './server/files.mjs'
 import {buildLog, hubFile} from './server/line.mjs'
 import {mine} from './server/own.mjs'
+import {plannedBuilds, plannedBuildsAct} from './server/planned-builds/index.mjs'
 import {kitFile, playground} from './server/playground.mjs'
 import {documentImage, project, saveProject} from './server/project.mjs'
 import {watchServer} from './server/restart.mjs'
@@ -26,7 +27,7 @@ const port = Number(process.env.PORT || config().port)
 const at = file => path.join(hub, file)
 const fingerprint = file => Math.round(fs.statSync(file, {throwIfNoEntry: false})?.mtimeMs || 0).toString(36)
 const built = () => fingerprint(at('dist/app.js')) + fingerprint(at('dist/app.css'))
-const pages = new Set(['', 'agents', 'builds', 'tracker', 'milestones', 'goals', 'assets', 'store-art', 'sounds', 'notes', 'feedback', 'playground', 'mockups', 'documents', 'rules', ...mine.pages])
+const pages = new Set(['', 'agents', 'builds', 'planned-builds', 'tracker', 'milestones', 'goals', 'assets', 'store-art', 'sounds', 'notes', 'feedback', 'playground', 'mockups', 'documents', 'rules', ...mine.pages])
 
 const about = () => { const {name, tagline, reviewer, lead, auditFirst, unit, feedback, rules} = config(); return {name, tagline, reviewer, lead, auditFirst, unit, files: {notes: feedback + '/notes.md', rules}, built: built()} }
 const review = () => { const records = reviews(), {list, problems} = assets(); return {...about(), assets: list.map(publicAsset), mockups: mockups().map(({local, ...m}) => ({...m, name: mockupName(m.file)})), reviews: records, problems} }
@@ -42,6 +43,7 @@ const get = {
   '/api/agents': agents,
   '/api/agents/draft': query => draft(query.get('id')),
   '/api/builds': builds,
+  '/api/planned-builds': plannedBuilds,
   '/api/playground': playground,
   '/api/sounds': sounds,
   ...mine.get,
@@ -51,6 +53,7 @@ const post = {
   '/api/rules': saveRule,
   '/api/agents': agentAct,
   '/api/builds': buildAct,
+  '/api/planned-builds': plannedBuildsAct,
   '/api/approve': body => ({...approveMany(body.items, body.by), ...review()}),
   ...mine.post,
 }

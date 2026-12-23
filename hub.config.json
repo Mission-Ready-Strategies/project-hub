@@ -13,5 +13,6 @@
       "allow": ["Bash(node tools/hub.mjs *)", "Bash(node tools/blender.mjs *)"]}
   },
   "blender": {"path": "", "limit": 2, "bigLimit": 1, "minFreeMemory": 30, "lineFolder": ""},
-  "budgets": {"Props": 8000}
+  "budgets": {"Props": 8000},
+  "builds": {"test": "Test", "live": "Live", "messageLimit": 2000}
 }

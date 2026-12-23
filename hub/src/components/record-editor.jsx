@@ -21,9 +21,12 @@ function slugOf(title) {
 
 export function RecordEditor({spec, data, commit, close}) {
   const {collection, record} = spec
-  const [opener] = useState(() => document.activeElement?.closest('[cmdk-root]')
-    ? document.querySelector('button[aria-label="Search the hub"]:not([inert] *)')
-    : document.activeElement)
+  // Search and a menu are gone by the time this closes, so their button gets the keyboard back.
+  const [opener] = useState(() => {
+    const from = document.activeElement, menu = from?.closest('[role="menu"][aria-labelledby]')
+    return from?.closest('[cmdk-root]') ? document.querySelector('button[aria-label="Search the hub"]:not([inert] *)')
+      : menu ? document.getElementById(menu.getAttribute('aria-labelledby')) : from
+  })
   const [value, setValue] = useState(record)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -74,7 +77,7 @@ export function RecordEditor({spec, data, commit, close}) {
 
   return <>
     <Dialog open onOpenChange={open => {if (!open) dismiss()}}>
-      <DialogContent onCloseAutoFocus={event => {event.preventDefault(); opener?.focus({preventScroll:true})}} className={collection === 'documents' ? 'sm:max-w-3xl' : 'sm:max-w-xl'} onInteractOutside={e => {if (dirty) e.preventDefault()}}>
+      <DialogContent onCloseAutoFocus={event => {event.preventDefault(); (opener?.isConnected ? opener : document.getElementById(opener?.id))?.focus({preventScroll:true})}} className={collection === 'documents' ? 'sm:max-w-3xl' : 'sm:max-w-xl'} onInteractOutside={e => {if (dirty) e.preventDefault()}}>
         <form aria-label={(value.id ? 'Edit ' : 'New ') + noun} aria-describedby={error ? 'save-error' : undefined} className="record-form flex min-h-0 min-w-0 flex-col gap-4" onSubmit={e => {e.preventDefault(); save()}}>
           <DialogHeader>
             <DialogTitle>{(value.id ? 'Edit ' : 'New ') + noun}</DialogTitle>

@@ -2,6 +2,7 @@
 // The hub from the command line, for agents and scripts. The hub has to be
 // running (npm start). Run it without anything after it to see what it can do.
 import {config, npm} from '../hub/server/config.mjs'
+import {buildCommands, buildHelp} from './build-commands.mjs'
 
 const help = `node tools/hub.mjs <what> [action] ...
 
@@ -25,6 +26,8 @@ const help = `node tools/hub.mjs <what> [action] ...
   item list [goal|milestone|task|issue|playtest]
   item add "title" [--kind task] [--parent id] [--due 2026-01-31] [--owner name] [--area name] [--notes "text"]
   item update <id> [--status queued|progress|blocked|done] [--title ...]
+  item move <id> --before <id>|end          its place: goals and milestones stand in this order on the Goals page
+${buildHelp}
 
   --by name     who is doing this (default: ${config().lead}, or the brief's id inside a brief)
   --json        print the raw answer
@@ -33,7 +36,7 @@ const words = [], options = {}
 for (let args = process.argv.slice(2); args.length;) {
   const a = args.shift()
   if (!a.startsWith('--')) words.push(a)
-  else if (['hold', 'json', 'help'].includes(a.slice(2))) options[a.slice(2)] = true
+  else if (['hold', 'json', 'help', 'apart'].includes(a.slice(2))) options[a.slice(2)] = true
   else {
     const value = args.shift()
     if (value === undefined) fail(a + ' needs a value after it')
@@ -43,12 +46,16 @@ for (let args = process.argv.slice(2); args.length;) {
 function fail(message) { console.error(message); process.exit(1) }
 
 const base = 'http://localhost:' + (process.env.PORT || config().port)
-async function call(path, body) {
+async function ask(path, body) {
   let res
   try { res = await fetch(base + path, body && {method: 'POST', headers: {'content-type': 'application/json', origin: base}, body: JSON.stringify(body)}) }
   catch { fail('The hub is not running at ' + base + '. Start it with: ' + npm + ' start') }
   const out = await res.json()
   if (!res.ok) fail(out.error || 'The hub said ' + res.status)
+  return out
+}
+async function call(path, body) {
+  const out = await ask(path, body)
   if (options.json) { console.log(JSON.stringify(out, null, 2)); process.exit(0) }
   return out
 }
@@ -124,7 +131,9 @@ const commands = {
     async list() { const kind = rest[0]?.toLowerCase(); table((await call('/api/project')).items.filter(i => !kind || i.kind.toLowerCase() === kind).map(i => [i.id, i.kind, i.status, i.title])) },
     async add() { const {items} = await call('/api/project', {collection: 'items', record: item({title: must(rest[0], 'Give it a title')})}); say('Saved as ' + items.at(-1).id) },
     async update() { await call('/api/project', {collection: 'items', record: item({id: must(rest[0], 'Which item?')})}); say('Saved.') },
+    async move() { const {before} = options; must(rest[0] && before, 'Usage: item move <id> --before <id>|end'); await call('/api/project', {collection: 'items', action: 'move', record: {id: rest[0]}, before: before === 'end' ? '' : before}); say('Saved.') },
   },
+  build: buildCommands({ask, call, say, must, options, rest}),
 }
 function item(base) {
   const record = {...base}

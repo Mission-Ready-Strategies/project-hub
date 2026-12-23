@@ -34,6 +34,7 @@ const fileHash = file => {
   return hash(file.includes('briefs') ? words.replace(/^---\n[\s\S]*?\n---\n/, '') : words)
 }
 const itemHash = i => hash(JSON.stringify([i.title, i.kind, i.notes || '']))
+const buildHash = b => hash(JSON.stringify(b))
 const noteHash = n => hash(JSON.stringify([n.number, n.at, n.text]))
 // Files that only make sense together stay or go together.
 const pieces = {
@@ -49,14 +50,15 @@ const pieces = {
 const at = (...p) => path.join(root, ...p)
 // For whoever looks after the template: run this after changing the sample.
 function markSample() {
-  const project = readJson(at('Planning/project.json'), {}), reviews = readJson(at('Planning/reviews.json'), {})
+  const project = readJson(at('Planning/project.json'), {}), reviews = readJson(at('Planning/reviews.json'), {}), builds = readJson(at('Planning/builds.json'), [])
   writeJson(sampleFile, {
     files: Object.fromEntries(Object.values(pieces).flatMap(p => p.files).map(f => [f, fileHash(at(f))])),
     items: Object.fromEntries((project.items || []).map(i => [i.id, itemHash(i)])), overview: hash(project.overview || ''),
+    builds: Object.fromEntries(builds.map(b => [b.id, buildHash(b)])),
     tagline: readJson(at('hub.config.json'), {}).tagline, notes: Object.values(reviews).flatMap(r => r.notes).map(noteHash),
   })
 }
-const sample = readJson(sampleFile, {files: {}, items: {}, notes: []})
+const sample = readJson(sampleFile, {files: {}, items: {}, builds: {}, notes: []})
 const hasSample = () => Object.keys(sample.files).some(f => fs.existsSync(at(f)))
 function clearSample() {
   const kept = [], reviews = readJson(at('Planning/reviews.json'), {}), project = readJson(at('Planning/project.json'), {})
@@ -77,8 +79,10 @@ function clearSample() {
   }
   let items = project.items || []
   const shipped = i => sample.items[i.id] === itemHash(i)
-  // A sample milestone or goal that holds something of yours stays with it.
-  const wanted = new Set(items.filter(i => !shipped(i)).map(i => i.id))
+  const builds = readJson(at('Planning/builds.json'), []).filter(b => sample.builds[b.id] !== buildHash(b))
+  if (builds.some(b => sample.builds[b.id])) kept.push('Builds')
+  // A sample milestone or goal that holds something of yours stays with it, and so does what a build of yours is made of.
+  const wanted = new Set([...items.filter(i => !shipped(i)).map(i => i.id), ...builds.flatMap(b => [...b.items, ...b.out]).flatMap(i => [...i.tracker, i.milestone])])
   for (let grew = true; grew;) {
     grew = false
     for (const i of items) if (wanted.has(i.id) && i.parent && !wanted.has(i.parent)) { wanted.add(i.parent); grew = true }
@@ -87,6 +91,7 @@ function clearSample() {
   if (items.some(i => sample.items[i.id])) kept.push('Tracker items')
   writeJson(at('Planning/project.json'), {...project, overview: hash(project.overview || '') === sample.overview ? '' : project.overview, items})
   writeJson(at('Planning/reviews.json'), reviews)
+  writeJson(at('Planning/builds.json'), builds)
   fs.rmSync(at('Planning/feedback/notes.md'), {force: true}) // the hub writes it again from reviews.json
   return kept
 }
@@ -124,8 +129,8 @@ function addTo(folder) {
   walk('hub'); walk('tools')
   walk('package-lock.json', 'hub/package-lock.json')
   walk('hub.config.json'); walk('Planning/rules.md'); walk('Planning/Documents/how-review-works.md'); walk('Design/ui/README.md')
-  // The hub writes these three itself, so a project that has its own cannot share them.
-  const written = ['Planning/project.json', 'Planning/reviews.json', 'Planning/feedback/notes.md'].map(f => [f, f])
+  // The hub writes these itself, so a project that has its own cannot share them.
+  const written = ['Planning/project.json', 'Planning/builds.json', 'Planning/reviews.json', 'Planning/feedback/notes.md'].map(f => [f, f])
   const taken = [...plan, ...written].filter(([, to]) => fs.existsSync(path.join(folder, to)))
   if (taken.length || fs.existsSync(path.join(folder, 'hub/package.json')))
     stop('Nothing was copied, because these are already there:\n' + taken.slice(0, 12).map(([, to]) => '  ' + to).join('\n') + (taken.length > 12 ? '\n  and ' + (taken.length - 12) + ' more' : ''))
