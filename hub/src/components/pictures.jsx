@@ -12,7 +12,7 @@ export function PictureTile({picture: p, detail, open}) {
   </Button>
 }
 
-// The opened picture, with the zoom. `ref.key` answers true for a key it used:
+// The opened picture, with the zoom. `what` says what is in it, for who can't see it. `ref.key` answers true for a key it used:
 // the zoom's own, and the arrows while zoomed in, which move the picture.
 function Zoomable({ref, picture: p}) {
   const zoom = useZoom()
@@ -21,12 +21,13 @@ function Zoomable({ref, picture: p}) {
     if (zoomKey(zoom, e.key)) { e.preventDefault(); return true }
     return zoom.zoomed && zoom.area.current === e.target && /^Arrow/.test(e.key)
   }}))
-  return <><ZoomPicture zoom={zoom} src={p.url} name={p.name}/><ZoomBar zoom={zoom}/></>
+  return <><ZoomPicture zoom={zoom} src={p.url} name={p.what || p.name}/><ZoomBar zoom={zoom}/></>
 }
 
 // One picture at full size, with the rest a key press away. markUp sends it to
 // the mockups, where it can be drawn on, and answers with its address there.
-export function PictureViewer({list, at, setAt, detail, markUp, children}) {
+// `lost` finds what gets the keyboard when the tile it was opened from is gone by the time it closes.
+export function PictureViewer({list, at, setAt, detail, markUp, lost, children}) {
   const shown = list[at], [busy, setBusy] = useState(false), stage = useRef(), opener = useRef()
   const go = step => setAt((at + step + list.length) % list.length)
   async function send() {
@@ -35,11 +36,12 @@ export function PictureViewer({list, at, setAt, detail, markUp, children}) {
   }
   return <Dialog open={!!shown} onOpenChange={open => { if (!open) setAt(-1) }}>
     {shown && <DialogContent className="h-dvh max-h-dvh w-screen max-w-none p-0 sm:max-w-none"
-      onOpenAutoFocus={() => { opener.current = document.activeElement }} onCloseAutoFocus={e => { e.preventDefault(); opener.current?.focus() }}
+      onOpenAutoFocus={() => { opener.current = document.activeElement }} onCloseAutoFocus={e => { e.preventDefault(); (opener.current?.isConnected ? opener.current : lost())?.focus() }}
       onKeyDown={e => { if (stage.current?.key(e)) return; if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1) }}>
       <div className="flex min-h-0 min-w-0 flex-col gap-3 p-4">
         <DialogTitle className="pr-10 text-base wrap-anywhere">{shown.name}</DialogTitle>
         <DialogDescription>{at + 1} of {list.length}, {detail(shown)}</DialogDescription>
+        <p role="status" className="sr-only">{at + 1} of {list.length}: {shown.what || shown.name}</p>
         <div className="relative grid min-h-0 flex-1 place-items-center overflow-hidden rounded-md bg-stage">
           <Zoomable key={shown.url} ref={stage} picture={shown}/>
         </div>

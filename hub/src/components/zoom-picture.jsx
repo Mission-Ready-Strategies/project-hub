@@ -65,12 +65,13 @@ export function zoomKey(zoom, key) {
   return true
 }
 
+// A tool that can do no more says so but keeps the keyboard, so pressing one until it stops never drops the focus.
 export function ZoomBar({zoom}) {
   return <ViewerToolbar label="Zoom" className="top-3 right-3 left-auto translate-x-0">
-    <Tool label="Zoom out (-)" icon={ZoomOut} disabled={!zoom.zoomed} onClick={zoom.further}/>
+    <Tool label="Zoom out (-)" icon={ZoomOut} aria-disabled={!zoom.zoomed} className="aria-disabled:opacity-50" onClick={zoom.further}/>
     <Button size="sm" variant="ghost" className="min-w-14 px-1.5 tabular-nums max-sm:h-11" aria-label={`Zoom ${Math.round(zoom.scale * 100)} percent. Show at real size`} title="Show at real size" onClick={() => zoom.zoomTo(1)}>{Math.round(zoom.scale * 100)}%</Button>
-    <Tool label="Zoom in (+)" icon={ZoomIn} disabled={zoom.scale >= most} onClick={zoom.closer}/>
-    <Tool label="Show it all (0)" icon={Maximize} disabled={!zoom.zoomed} onClick={zoom.whole}/>
+    <Tool label="Zoom in (+)" icon={ZoomIn} aria-disabled={zoom.scale >= most} className="aria-disabled:opacity-50" onClick={zoom.closer}/>
+    <Tool label="Show it all (0)" icon={Maximize} aria-disabled={!zoom.zoomed} className="aria-disabled:opacity-50" onClick={zoom.whole}/>
   </ViewerToolbar>
 }
 

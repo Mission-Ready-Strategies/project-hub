@@ -151,7 +151,7 @@ The hub listens on your computer only, and other websites cannot read from it or
 - **A Blender build is a Python script.** Claude may run builds without asking, so in effect it can run any Python with your access to the computer. Take `tools/blender.mjs` out of `agents.claude.allow` and `.claude/settings.json` to stop that.
 - **ChatGPT's builds wait for you on a Mac.** Blender cannot start inside Codex's sandbox. The first build asks, on the Blender page, whether the hub may run them outside it. It is off until you allow it. Treat it as a reminder and not a wall: the switch is a file in `.hub/`, which an agent working in this folder could change.
 - **Mockups and your UI kit are code.** They run on the hub's own page, so only put in files you trust.
-- **From your phone.** The hub has no password. If you share it over a private network such as Tailscale, use `tailscale serve`, add the address to `allowedHosts`, and remember that anyone on that network can then start agents.
+- **From your phone.** The hub has no password. If you share it over a private network such as Tailscale, use `tailscale serve`, add the address to `allowedHosts`, and remember that anyone on that network can then start agents. They can also see every picture on the Agent eyes page, and an agent's screenshots may show things outside this project.
 
 - **The Agents page reads Claude Code's own files.** For sessions opened in this folder it shows each subagent's name, model and last words. Nothing is copied or sent anywhere.
 - **So does Agent eyes, and only while its page is open.** It looks at sessions opened in this folder and no others, and keeps copies of their pictures in `.hub/eyes`, up to 200 MB; nothing is sent anywhere.
