@@ -3,6 +3,7 @@ import {ChevronLeft, ExternalLink, FileCode} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from '@/components/ui/empty'
 import {Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle} from '@/components/ui/item'
+import {go as visit} from '@/app/navigate'
 import {TopBar} from '@/app/top-bar'
 import {openNotes, statusOf, useReview} from '@/app/review'
 import {Segmented} from '@/components/controls'
@@ -10,8 +11,10 @@ import {SearchInput} from '@/components/search-input'
 import {Facts} from '@/components/facts'
 import {StatusMark, reviewStatuses} from '@/components/status-mark'
 import {useMarkup} from '@/features/review/markup'
+import {reviewColumns, usePanelBelow} from '@/features/review/panel-place'
 import {ReviewPanel} from '@/features/review/review-panel'
 import {ScreenStage} from '@/features/review/screen-stage'
+import {StepButtons, mockupHref, mockupSteps, useSteps} from '@/features/review/steps'
 import {formatTime, matches, plural} from '@/lib/format'
 import {cn} from '@/lib/utils'
 
@@ -21,13 +24,12 @@ const devices = {
   wide: {label: 'Phone, sideways', short: 'Sideways', width: 844, height: 390, frame: 'phone'},
   desktop: {label: 'Desktop', width: 1440, height: 900, frame: 'desktop'},
 }
-const href = file => '/mockups/' + file.split('/').map(encodeURIComponent).join('/')
 
-function Mockup({mockup: m, title}) {
+function Mockup({mockup: m, title, next}) {
   const {reviews} = useReview(), markup = useMarkup(), stage = useRef()
   const [device, setDevice] = useState(() => { const last = localStorage.getItem('hub.mockup.device'); return devices[last] ? last : innerWidth < 1024 ? 'phone' : 'desktop' })
   const [shown, setShown] = useState(null), [size, setSize] = useState(null)
-  const picture = m.kind === 'image', frame = picture ? size && {label: 'Picture', ...size} : devices[device], notes = reviews[m.id]?.notes || []
+  const picture = m.kind === 'image', bare = usePanelBelow() && picture, frame = picture ? size && {label: 'Picture', ...size} : devices[device], notes = reviews[m.id]?.notes || []
   useEffect(() => { try { localStorage.setItem('hub.mockup.device', device) } catch {} }, [device])
   useEffect(() => {
     if (!picture) return
@@ -59,24 +61,28 @@ function Mockup({mockup: m, title}) {
   }
   return <>
     <section aria-label={title} className="flex min-w-0 flex-col max-lg:h-(--stage-tall) max-lg:shrink-0 lg:min-h-0">
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b px-4 py-2">
+      <div className={bare ? 'sr-only' : 'flex min-h-14 flex-wrap items-center justify-between gap-3 border-b px-4 py-2'}>
         <h1 className="min-w-0 truncate text-lg font-semibold">{title}</h1>
         {!picture && <Segmented label="Device" value={device} onChange={d => { markup.end(); setShown(null); setDevice(d) }} items={Object.entries(devices).map(([id, d]) => ({id, label: d.label, short: d.short}))}/>}
       </div>
       {frame ? <ScreenStage ref={stage} src={picture ? undefined : m.url} picture={picture ? m.url : undefined} title={title} device={frame} {...{markup, shown}}/> : <div className="flex-1 bg-stage"/>}
     </section>
-    <ReviewPanel id={m.id} name={title} markup={{...markup, begin}} shown={shown} onShow={show} capture={capture} className="border-t lg:border-t-0 lg:border-l">
+    <ReviewPanel movable id={m.id} name={title} markup={{...markup, begin}} shown={shown} onShow={show} onApproved={next} capture={capture} className="border-t lg:border-t-0 lg:border-l">
       <p className="font-mono text-xs text-muted-foreground wrap-anywhere">Planning/mockups/{m.file}</p>
     </ReviewPanel>
   </>
 }
 
 export function Mockups({route}) {
-  const {mockups, reviews, name} = useReview()
+  const {mockups, reviews, name} = useReview(), below = usePanelBelow()
   const [query, setQuery] = useState('')
   const titleOf = m => m.name, folder = m => m.file.split('/').slice(0, -1).join('/'), current = mockups.find(m => m.file === route.slug)
   const shown = mockups.filter(m => matches([m.file, titleOf(m)], query))
   const title = current && titleOf(current)
+  const go = step => visit(step.href)
+  const steps = useSteps({id: current?.id, list: mockupSteps(shown), go})
+  // After an approval, go straight to the next mockup that waits.
+  const next = () => { if (steps.wait && mockups.some(m => m.id === steps.wait.id)) go(steps.wait) }
   useEffect(() => { if (title) document.title = title + ' | ' + name }, [title, name])
   if (!mockups.length) return <>
     <TopBar crumbs={[['Review'], ['Mockups']]}/>
@@ -85,14 +91,15 @@ export function Mockups({route}) {
   return <div className="flex min-h-0 flex-1 flex-col">
     <TopBar crumbs={current ? [['Mockups', '/mockups'], [title]] : [['Review'], ['Mockups']]}>
       {current && <Button asChild variant="ghost" className="lg:hidden"><a href="/mockups"><ChevronLeft/>Mockups</a></Button>}
+      <StepButtons steps={steps}/>
       {current && <Button asChild variant="outline" className="max-sm:size-11"><a href={current.url} target="_blank" rel="noopener" aria-label="Open it alone in a new tab"><ExternalLink/><span className="max-sm:hidden">Open alone</span></a></Button>}
     </TopBar>
-    <div className={cn('hub-page grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)_22rem] lg:grid-rows-1', current && 'max-lg:flex max-lg:flex-col max-lg:overflow-y-auto')}>
-      <nav aria-label="Mockups" className={cn('flex min-h-0 min-w-0 flex-col lg:border-r', current && 'max-lg:hidden')}>
+    <div className={cn('hub-page grid min-h-0 flex-1 grid-cols-1', reviewColumns(below && current), current && 'max-lg:flex max-lg:flex-col max-lg:overflow-y-auto')}>
+      <nav aria-label="Mockups" data-review-list="" className={cn('flex min-h-0 min-w-0 flex-col lg:border-r', current && 'max-lg:hidden')}>
         <div className="border-b p-3"><SearchInput label="Search mockups" value={query} onChange={setQuery} className="sm:w-full"/></div>
         <ItemGroup className="min-h-0 flex-1 overflow-y-auto p-2">
           {shown.map(m => { const open = openNotes(reviews[m.id]).length; return <Item key={m.id} size="sm" asChild className={cn('flex-nowrap gap-3 rounded-md p-2', m === current && 'bg-selected text-selected-foreground')}>
-            <a href={href(m.file)} aria-current={m === current ? 'page' : undefined}>
+            <a href={mockupHref(m.file)} aria-current={m === current ? 'page' : undefined}>
               <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-stage">{m.kind === 'image' ? <img src={m.url} alt="" loading="lazy" className="size-full object-cover"/> : <FileCode className="size-4 text-muted-foreground"/>}</span>
               <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full truncate">{titleOf(m)}</ItemTitle><ItemDescription className="truncate text-xs">{open ? plural(open, 'open note') : <Facts items={[folder(m), formatTime(m.modifiedAt)]}/>}</ItemDescription></ItemContent>
               {reviews[m.id] && <ItemActions><StatusMark value={statusOf(reviews, m.id)} list={reviewStatuses} iconOnly/></ItemActions>}
@@ -100,7 +107,7 @@ export function Mockups({route}) {
           {!shown.length && <p className="p-3 text-muted-foreground">No mockups match.</p>}
         </ItemGroup>
       </nav>
-      {current ? <Mockup key={current.id} mockup={current} title={title}/> : <div className="hidden place-items-center p-8 text-muted-foreground lg:col-span-2 lg:grid"><p>Choose a mockup to look at it.</p></div>}
+      {current ? <Mockup key={current.id} mockup={current} title={title} next={next}/> : <div className="hidden place-items-center p-8 text-muted-foreground lg:col-span-2 lg:grid"><p>Choose a mockup to look at it.</p></div>}
     </div>
   </div>
 }

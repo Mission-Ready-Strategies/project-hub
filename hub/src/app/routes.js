@@ -47,5 +47,8 @@ export function currentRoute() {
   return {page: link[0], slug, title: link[1], section: navigation.find(([, links]) => links.includes(link))[0]}
 }
 
+// Pages that change what they show without starting over, so their search and place stay.
+export const steadyPages = new Set(['mockups'])
+
 // Pages with a stage: the navigation starts closed there to give it the room.
 export const stagePages = new Set(['assets', 'playground', 'mockups', ...ownPages.filter(p => p.stage).map(p => p.id)])

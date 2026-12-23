@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {Trash2} from 'lucide-react'
+import {go} from '@/app/navigate'
 import {Button} from '@/components/ui/button'
 import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
 import {AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle} from '@/components/ui/alert-dialog'
@@ -40,7 +41,7 @@ export function RecordEditor({spec, data, commit, close}) {
       const updated = await commit({collection, record: value, revision: spec.revision, remove})
       if (collection === 'documents' && !record.id) {
         const doc = updated.documents.find(d => d.id === slugOf(value.title || ''))
-        if (doc) location.assign('/documents/' + doc.id)
+        if (doc) go('/documents/' + doc.id)
       }
       close()
     } catch (e) {

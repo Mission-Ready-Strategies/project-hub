@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {config, root} from './config.mjs'
-import {rel, stamp, text, under} from './files.mjs'
+import {inside, rel, stamp, text, under} from './files.mjs'
 import {mine} from './own.mjs'
 import {kitFiles, kitReady} from './playground.mjs'
 
@@ -35,9 +35,10 @@ function whole(file) {
 }
 
 // Several pages ask within the same second; hundreds of files need one look.
+// `last` is the newest look there was, without taking another.
 const brief = work => {
   let value, at = 0
-  return () => Date.now() - at < 900 ? value : (value = work(), at = Date.now(), value)
+  return Object.assign(() => Date.now() - at < 900 ? value : (value = work(), at = Date.now(), value), {last: () => value})
 }
 
 // folder: where the paths in the entry start.
@@ -146,9 +147,14 @@ export function publicAsset(asset) {
   }
 }
 
-// /files/<asset>/<slot>/<name>
+// /files/<asset>/<slot>/<name>. A page of pictures asks for a hundred of these at
+// once, so the last look answers, and only a file it doesn't have needs a new one.
 export function assetFile(id, slot) {
-  const asset = assets().list.find(a => a.id === id)
+  const known = fileOf(assets.last()?.list, id, slot)
+  return known && inside(known) || fileOf(assets().list, id, slot)
+}
+function fileOf(list, id, slot) {
+  const asset = list?.find(a => a.id === id)
   if (!asset) return null
   if (slot === 'preview') return asset.preview?.local || null
   const reference = slot.match(/^reference-(\d+)$/)

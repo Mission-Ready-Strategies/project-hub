@@ -1,13 +1,14 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {CircleAlert} from 'lucide-react'
 import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar'
 import {Spinner} from '@/components/ui/spinner'
 import {TooltipProvider} from '@/components/ui/tooltip'
 import {Toaster} from '@/components/ui/sonner'
 import {AppSidebar} from './app-sidebar'
+import {useRoute} from './navigate'
 import {ProjectProvider} from './project'
 import {ReviewProvider, useReview} from './review'
-import {currentRoute, stagePages} from './routes'
+import {stagePages, steadyPages} from './routes'
 import {SearchContext} from './top-bar'
 import {CommandSearch} from '@/features/search/command-search'
 import {Overview} from '@/features/overview/overview'
@@ -31,14 +32,18 @@ const screens = {
 }
 
 function Hub() {
-  const [route] = useState(currentRoute)
+  const route = useRoute(), main = useRef()
   const [search, setSearch] = useState(false)
   const {name, offline} = useReview()
   const Screen = screens[route.page]
   useEffect(() => {
     // Pages that open one item name it themselves.
-    if (!route.slug && route.page !== 'assets') document.title = route.title + ' | ' + name
-  }, [name])
+    if (!route.slug && !(route.page === 'assets' && location.hash.length > 1)) document.title = route.title + ' | ' + name
+  }, [name, route])
+  // A new page starts at its top, for the keyboard and for screen readers too.
+  useEffect(() => { if (route.visit) main.current?.focus({preventScroll: true}) }, [route.page])
+  // Opened or closed by hand, the navigation stays that way until the next page.
+  const [chosen, setChosen] = useState({}), navigation = chosen.page === route.page ? chosen.open : !stagePages.has(route.page)
   useEffect(() => {
     const key = e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -50,12 +55,12 @@ function Hub() {
     return () => window.removeEventListener('keydown', key)
   }, [])
   return <ProjectProvider>
-    <SidebarProvider defaultOpen={!stagePages.has(route.page)} className="h-dvh min-h-0">
+    <SidebarProvider open={navigation} onOpenChange={open => setChosen({page: route.page, open})} className="h-dvh min-h-0">
       <AppSidebar page={route.page} onSearch={() => setSearch(true)}/>
-      <SidebarInset className="hub-main min-h-0 min-w-0 overflow-hidden">
+      <SidebarInset ref={main} tabIndex={-1} className="hub-main outline-none min-h-0 min-w-0 overflow-hidden">
         {offline && <p role="alert" className="flex items-center gap-2 border-b bg-muted px-4 py-2 text-sm"><CircleAlert className="size-4 shrink-0 text-destructive"/>{offline} This page shows what it last read.</p>}
         <SearchContext.Provider value={() => setSearch(true)}>
-          <Screen route={route}/>
+          <Screen key={steadyPages.has(route.page) ? route.page : route.visit} route={route}/>
         </SearchContext.Provider>
       </SidebarInset>
     </SidebarProvider>

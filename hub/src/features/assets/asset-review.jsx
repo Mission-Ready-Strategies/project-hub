@@ -3,6 +3,7 @@ import {AudioLines, Box, Check, ChevronLeft, CircleCheck, Film, ImageIcon, ListC
 import {Button} from '@/components/ui/button'
 import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from '@/components/ui/empty'
 import {Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle} from '@/components/ui/item'
+import {go as visit} from '@/app/navigate'
 import {TopBar} from '@/app/top-bar'
 import {openNotes, statusOf, useReview} from '@/app/review'
 import {Menu, Notice, Segmented, SelectionCheckbox} from '@/components/controls'
@@ -10,7 +11,9 @@ import {Facts} from '@/components/facts'
 import {SearchInput} from '@/components/search-input'
 import {StatusMark, reviewStatuses} from '@/components/status-mark'
 import {useMarkup} from '@/features/review/markup'
+import {reviewColumns, usePanelBelow} from '@/features/review/panel-place'
 import {ReviewPanel} from '@/features/review/review-panel'
+import {StepButtons, assetOrder, assetSteps, useSteps} from '@/features/review/steps'
 import {formatTime, matches, plural} from '@/lib/format'
 import {cn} from '@/lib/utils'
 import {MediaStage} from './media-stage'
@@ -23,6 +26,11 @@ const fromAddress = () => {
   return {id, note: Number(note) || null}
 }
 const href = id => '#' + encodeURIComponent(id)
+// Another asset opens in place, with the list as it is; a mockup is another page.
+const go = step => {
+  if (step.href.startsWith('/assets#')) location.hash = step.href.slice('/assets'.length)
+  else visit(step.href)
+}
 
 export function Thumbnail({asset, className}) {
   const Glyph = glyphs[asset.files[0].kind]
@@ -44,7 +52,7 @@ function Library({current, shown, filter, setFilter, query, setQuery, className}
     if (await approveMany(chosen.map(a => ({id: a.id, revision: reviews[a.id].revision})))) setPicked(null)
     setBusy(false)
   }
-  return <nav aria-label="Assets" className={cn('flex min-h-0 min-w-0 flex-col', className)}>
+  return <nav aria-label="Assets" data-review-list="" className={cn('flex min-h-0 min-w-0 flex-col', className)}>
     <div className="space-y-2 border-b p-3">
       <SearchInput label="Search assets" value={query} onChange={setQuery} className="sm:w-full"/>
       <div className="flex items-center gap-2">
@@ -108,6 +116,7 @@ function Measurements({asset, info}) {
 function Asset({asset, wanted, next}) {
   const {reviews, name} = useReview()
   const record = reviews[asset.id], stage = useRef(), markup = useMarkup()
+  const bare = usePanelBelow() && asset.files.length === 1 && asset.files[0].kind !== 'model' // the top bar already names it
   const [index, setIndex] = useState(0), [info, setInfo] = useState(null), [shown, setShown] = useState(null)
   const file = asset.files[index] || asset.files[0], notes = record?.notes || []
   useEffect(() => { document.title = asset.name + ' | ' + name }, [asset.name, name])
@@ -124,7 +133,7 @@ function Asset({asset, wanted, next}) {
     notes: notes.filter(n => !n.file || n.file === file.label)}
   return <>
     <section aria-label={asset.name} className="flex min-w-0 flex-col max-lg:h-(--stage-tall) max-lg:shrink-0 lg:min-h-0">
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2">
+      <div className={bare ? 'sr-only' : 'flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-2'}>
         <div className="min-w-0">
           <h1 className="truncate text-lg leading-tight font-semibold">{asset.name}</h1>
           {file.kind === 'model' && <Measurements asset={asset} info={info}/>}
@@ -133,7 +142,7 @@ function Asset({asset, wanted, next}) {
       </div>
       {file.kind === 'model' ? <ModelStage key="model" {...props} onInfo={setInfo}/> : <MediaStage key={file.path} {...props}/>}
     </section>
-    <ReviewPanel id={asset.id} name={asset.name} markup={file.kind === 'audio' ? undefined : markup} shown={shown} onShow={show} onApproved={next}
+    <ReviewPanel movable id={asset.id} name={asset.name} markup={file.kind === 'audio' ? undefined : markup} shown={shown} onShow={show} onApproved={next}
       capture={() => ({file: file.label, ...stage.current.capture()})} className="border-t lg:border-t-0 lg:border-l">
       {asset.description && <p className="text-sm">{asset.description}</p>}
       <Facts className="text-xs text-muted-foreground" items={[<span className="font-mono wrap-anywhere">{asset.folder}</span>, formatTime(asset.modifiedAt, undefined, 'Changed')]}/>
@@ -147,7 +156,7 @@ function Asset({asset, wanted, next}) {
 }
 
 export function AssetReview() {
-  const {assets, reviews, problems} = useReview()
+  const {assets, reviews, problems} = useReview(), below = usePanelBelow()
   const [{id, note}, setPlace] = useState(fromAddress)
   const [filter, setFilter] = useState(() => new URLSearchParams(location.search).get('status') || all)
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get('search') || '')
@@ -157,24 +166,11 @@ export function AssetReview() {
     return () => window.removeEventListener('hashchange', move)
   }, [])
   const shown = useMemo(() => assets.filter(a => (filter === all || statusOf(reviews, a.id) === filter) && matches([a.name, a.category, a.id, a.description], query))
-    .toSorted((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)), [assets, reviews, filter, query])
+    .toSorted(assetOrder), [assets, reviews, filter, query])
   const asset = assets.find(a => a.id === id)
-  const step = (list, by) => {
-    const at = list.findIndex(a => a.id === id)
-    const next = at < 0 ? list[0] : list[(at + by + list.length) % list.length]
-    if (next && next.id !== id) location.hash = href(next.id)
-  }
-  // After an approval, go straight to the next one that waits.
-  const next = () => step(assets.filter(a => a.id === id || statusOf(reviews, a.id) === READY).toSorted((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name)), 1)
-  useEffect(() => {
-    const key = e => {
-      if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('[role=dialog],[role=menu]')) return
-      if (e.key === 'j') step(shown, 1)
-      else if (e.key === 'k') step(shown, -1)
-    }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  })
+  const steps = useSteps({id, list: assetSteps(shown), go})
+  // After an approval, go straight to the next asset that waits.
+  const next = () => { if (steps.wait && assets.some(a => a.id === steps.wait.id)) go(steps.wait) }
   const warning = problems.length > 0 && <Notice className="m-3 items-start"><TriangleAlert className="size-4 shrink-0 text-warning"/><span className="min-w-0 wrap-anywhere">{problems.join('. ')}.</span></Notice>
   if (!assets.length) return <>
     <TopBar crumbs={[['Review'], ['Asset review']]}/>
@@ -185,9 +181,10 @@ export function AssetReview() {
   return <div className="flex min-h-0 flex-1 flex-col">
     <TopBar crumbs={asset ? [['Asset review', '/assets'], [asset.name]] : [['Review'], ['Asset review']]}>
       {asset && <Button asChild variant="ghost" className="lg:hidden"><a href="/assets#"><ChevronLeft/>Assets</a></Button>}
+      <StepButtons steps={steps}/>
     </TopBar>
     {!asset && warning}
-    <div className={cn('hub-page grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[17rem_minmax(0,1fr)_22rem] lg:grid-rows-1', asset && 'max-lg:flex max-lg:flex-col max-lg:overflow-y-auto')}>
+    <div className={cn('hub-page grid min-h-0 flex-1 grid-cols-1', reviewColumns(below && asset), asset && 'max-lg:flex max-lg:flex-col max-lg:overflow-y-auto')}>
       <Library {...{current: id, shown, filter, setFilter, query, setQuery}} className={cn('lg:border-r', asset && 'max-lg:hidden')}/>
       {asset ? <Asset key={asset.id} asset={asset} wanted={note} next={next}/>
         : <div className="hidden min-h-0 place-items-center p-8 text-center text-muted-foreground lg:col-span-2 lg:grid"><p>Choose an asset to review it.</p></div>}

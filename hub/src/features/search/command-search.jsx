@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react'
 import {Box, FileText, ListTodo, MonitorSmartphone, Ruler} from 'lucide-react'
 import {CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList} from '@/components/ui/command'
+import {go as visit} from '@/app/navigate'
 import {pages} from '@/app/routes'
 import {useProject} from '@/app/project'
 import {useReview} from '@/app/review'
@@ -20,7 +21,7 @@ export function CommandSearch({open, onOpenChange}) {
   const [query, setQuery] = useState(''), [rules, setRules] = useState([])
   const {data, edit} = useProject(), {assets, mockups, reviews} = useReview()
   useEffect(() => { if (open) getJson('/api/rules').then(r => setRules(r.rules)).catch(() => {}) }, [open])
-  const go = url => () => { onOpenChange(false); location.assign(url) }
+  const go = url => () => { onOpenChange(false); visit(url) }
   return <CommandDialog filter={rank} open={open} onOpenChange={onOpenChange} title="Search the hub" description="Find a page, asset, mockup, work item, rule or document">
     <CommandInput value={query} onValueChange={setQuery} name="search" aria-label="Search the hub" placeholder="Search the hub"/>
     <CommandList>

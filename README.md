@@ -12,7 +12,7 @@ Everything is stored as plain files in your project. There is no account, no dat
 | --- | --- |
 | **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See what each one is doing, its log, its report, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up by themselves. |
 | **Blender builds** | Every build takes its turn, so ten agents never fill your memory at once. Limits for normal builds and large scenes, pause, reorder and stop. |
-| **Asset review** | Turn 3D models around, look at each part, its triangles and its size, and compare with the version you sent back. Pictures, sound and video work too. |
+| **Asset review** | Turn 3D models around, look at each part, its triangles and its size, and compare with the version you sent back. Pictures, sound and video work too. N opens the next one that waits for you, J and K go through the list, and the panel can sit below a wide picture. |
 | **UI playground** | Your real interface on every device you list, with its numbers, states and events under your control. |
 | **Mockups** | HTML pages and pictures on a phone or a desktop. |
 | **Store art** | The icon, thumbnails, ads and badges for your store page, side by side the way people see them. |

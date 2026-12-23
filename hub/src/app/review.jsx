@@ -1,6 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useRef} from 'react'
 import {toast} from 'sonner'
 import {useLive} from '@/hooks/use-live'
+import {loadNextPage} from './navigate'
 import {postJson, reviewUrl} from '@/lib/api'
 
 const ReviewContext = createContext(null)
@@ -13,7 +14,9 @@ export function ReviewProvider({children, fallback}) {
   useEffect(() => {
     if (!data) return
     built.current ??= data.built
-    if (built.current !== data.built) toast('The hub was updated.', {id: 'updated', duration: Infinity, action: {label: 'Reload', onClick: () => location.reload()}})
+    if (built.current === data.built) return
+    loadNextPage()
+    toast('The hub was updated.', {id: 'updated', duration: Infinity, action: {label: 'Reload', onClick: () => location.reload()}})
   }, [data?.built])
 
   // One change to one asset, mockup or screen.

@@ -11,7 +11,7 @@ import {agentAct, agentFile, agentLog, agents, draft, tick} from './server/agent
 import {buildAct, builds, takeAsked} from './server/builds.mjs'
 import {assetFile, assets, mockupFile, mockupName, mockups, publicAsset} from './server/catalog.mjs'
 import {config, root} from './server/config.mjs'
-import {HubError, types, writeJson} from './server/files.mjs'
+import {HubError, stamp, types, writeJson} from './server/files.mjs'
 import {buildLog, hubFile} from './server/line.mjs'
 import {mine} from './server/own.mjs'
 import {kitFile, playground} from './server/playground.mjs'
@@ -105,6 +105,13 @@ function send(req, res, file, headers = {}) {
   fs.createReadStream(file, {start, end}).on('error', () => res.destroy()).pipe(res)
 }
 
+// The browser keeps what has its version in the address: a new version gets a new address.
+function keeps(p, file, version) {
+  if (!version || typeof file !== 'string' || !fs.existsSync(file)) return false
+  if (p.startsWith('/dist/')) return version === fingerprint(file)
+  return /^(image|model|video|audio)\//.test(types[path.extname(file).toLowerCase()]) && version === stamp(file)
+}
+
 const clean = value => String(value).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c])
 function page(res) {
   const html = fs.readFileSync(at('index.html'), 'utf8').replaceAll('{{name}}', clean(config().name)).replace('{{light}}', clean(config().colors.light)).replace('{{dark}}', clean(config().colors.dark))
@@ -113,7 +120,7 @@ function page(res) {
   res.end(html)
 }
 
-const server = http.createServer(async (req, res) => {
+async function answer(req, res) {
   // Open pages ask every few seconds. What they already have is not sent again, and
   // the rest is packed: it may go to a phone.
   const reply = (value, code = 200) => {
@@ -149,7 +156,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/agents/log') return send(req, res, agentLog(url.searchParams.get('id')), {'content-type': types['.txt']})
     if (p === '/api/builds/log') return send(req, res, buildLog(url.searchParams.get('id')), {'content-type': types['.txt']})
     if (pages.has(p.slice(1).split('/')[0]) && !p.startsWith('/api/')) return page(res)
-    send(req, res, local(p, url.searchParams))
+    const file = local(p, url.searchParams)
+    send(req, res, file, keeps(p, file, url.searchParams.get('v')) ? {'cache-control': 'private, max-age=31536000, immutable'} : {})
   } catch (e) {
     if (res.headersSent) return res.destroy()
     if (e instanceof HubError) return reply({error: e.message}, e.status)
@@ -157,7 +165,8 @@ const server = http.createServer(async (req, res) => {
     console.error(e)
     reply({error: 'Something went wrong in the hub. The terminal it runs in says what.'}, 500)
   }
-})
+}
+const server = http.createServer(answer)
 server.on('error', e => {
   if (e.code !== 'EADDRINUSE') throw e
   console.error(`Port ${port} is already in use. Close what is using it, or change "port" in hub.config.json.`)
@@ -166,6 +175,8 @@ server.on('error', e => {
 server.listen(port, '127.0.0.1', () => {
   console.log(`${config().name}: http://localhost:${port}`)
   watchServer(server, hub)
+  // Windows tries ::1 for localhost first, and loses a fifth of a second on every connection nobody answers there.
+  http.createServer(answer).on('error', e => console.warn('Only answering on 127.0.0.1:', e.code)).listen(port, '::1')
   mine.start()
   writeJson(hubFile, {pid: process.pid, port})
   // The queue moves and new files are noticed even while no page is open.
