@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {timesIn} from '../src/lib/format.js'
 
 export const root = fs.realpathSync(fileURLToPath(new URL('../../', import.meta.url))).replace(/[\\/]$/, '')
 // In a project that had its own package.json, the hub's commands live in hub/.
@@ -12,9 +13,13 @@ export const local = path.join(root, '.hub') // this computer only, never commit
 
 const defaults = {
   name: 'Project Hub', tagline: '', port: 4330, reviewer: 'Owner', lead: 'Claude', auditFirst: false, allowedHosts: [],
+  icon: '', // a picture from the project folder; empty shows the stand-in in hub/public
   colors: {light: '#ffffff', dark: '#14181f'}, // the phone's own bars, above and below the page
   reviews: 'Planning/reviews.json', feedback: 'Planning/feedback', rules: 'Planning/rules.md', lists: '', sounds: 'sounds', startDocument: '',
+  waitsFor: [], // whom a task can wait for besides the reviewer and the lead, such as ["The store"]
+  timeZone: '', // such as America/Detroit: the pages and the server tell the time there; empty is the zone of the device
   unit: 'meter', mockupsWait: true,
+  statusFromWork: false, // true: a goal and a milestone stand where the work inside them stands, so nobody sets that by hand
   agents: {
     limit: 3,
     chatgpt: {command: 'codex', model: '', effort: 'high', access: 'workspace-write'},
@@ -22,8 +27,9 @@ const defaults = {
   },
   blender: {path: '', limit: 2, bigLimit: 1, minFreeMemory: 30, lineFolder: ''},
   budgets: {},
-  // The two steps a planned build goes out on, and how long the post it is announced in may be.
-  builds: {test: 'Test', live: 'Live', messageLimit: 2000},
+  // The two steps a planned build goes out on, and how long one message of its post may be. `messageEnd` is a last
+  // line under every post, such as where to report a bug.
+  builds: {test: 'Test', live: 'Live', messageLimit: 2000, messageEnd: ''},
 }
 
 const plain = value => value && typeof value === 'object' && !Array.isArray(value)
@@ -41,6 +47,7 @@ export function config() {
   seen = stamp
   try {
     current = merge(defaults, stamp ? JSON.parse(fs.readFileSync(file, 'utf8')) : {})
+    timesIn(current.timeZone)
     // It says who works here and when, so it never goes into git.
     if (!fs.existsSync(path.join(local, '.gitignore'))) { fs.mkdirSync(local, {recursive: true}); fs.writeFileSync(path.join(local, '.gitignore'), '*\n') }
   } catch (e) {

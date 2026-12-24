@@ -20,7 +20,7 @@ const linesOf = item => item.lines.map(line => ({...line, of: item.id, about: it
 // One message belongs to the first step, for testers, and the public one to the second. Both gather the lines of the builds that
 // go along (`along`), each once. Testers read what is new first, and no known issue of an older build. The public one leaves out
 // what is only for testers and what was hidden from the public.
-export function messageOf(build, on, {along, at, names, project}) {
+export function messageOf(build, on, {along, at, names, project, end}) {
   const test = on === 'test', seen = new Set(), hidden = new Set([...along, build].flatMap(b => b.hidden))
   const whole = b => b.lines.map(line => ({...line, of: '', about: '', draft: false})), from = (b, lines) => lines.map(line => ({...line, from: {id: b.id, name: b.name}}))
   const all = test ? [...build.items.flatMap(linesOf), ...whole(build), ...along.flatMap(b => from(b, [...b.items.flatMap(linesOf), ...whole(b).filter(l => l.section !== 'known')]))]
@@ -29,6 +29,6 @@ export function messageOf(build, on, {along, at, names, project}) {
     .map(l => ({...l, hidden: !test && hidden.has(l.text), warnings: warnings(l)}))
   const posted = lines.filter(l => !l.draft && !l.hidden)
   const parts = Object.entries(sections).map(([id, word]) => [word, posted.filter(l => l.section === id)]).filter(([, list]) => list.length)
-  const text = [`**${test ? names.test : project} update: ${longDate(at)}**`, ...parts.map(([word, list]) => [`**${word}**`, ...list.map(l => '- ' + l.text)].join('\n'))].join('\n\n')
+  const text = [`**${test ? names.test : project} update: ${longDate(at)}**`, ...parts.map(([word, list]) => [`**${word}**`, ...list.map(l => '- ' + l.text)].join('\n')), ...end ? [end] : []].join('\n\n')
   return {text: posted.length ? text : '', lines, silent: build.items.filter(i => !i.lines.length).map(i => i.name)}
 }

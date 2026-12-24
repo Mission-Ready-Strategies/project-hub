@@ -5,5 +5,5 @@ export function Count({className,...props}) {
 }
 
 export function Notice({className,...props}) {
-  return <div role="status" className={cn('flex items-center gap-1.5 rounded-md border bg-muted px-3 py-2 text-xs',className)} {...props}/>
+  return <div role="status" className={cn('flex items-center gap-2 rounded-md border bg-muted px-4 py-3 text-xs',className)} {...props}/>
 }

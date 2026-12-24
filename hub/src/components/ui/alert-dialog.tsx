@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useBack } from "@/hooks/use-back"
 import { cn } from "@/lib/utils"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button"
 function AlertDialog({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
+  useBack(!!props.open, () => props.onOpenChange?.(false))
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
 }
 

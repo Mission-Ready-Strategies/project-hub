@@ -17,7 +17,7 @@ const within = (ms, work) => Promise.race([work, new Promise((_, no) => setTimeo
 
 // A page or picture at its real size, scaled to fit the room, in its device.
 // Marks lie on the screen itself, so they hold at any size.
-export function ScreenStage({ref, frame, src, picture, title, device, markup, shown, onLoad, full, onExit}) {
+export function ScreenStage({ref, frame, src, picture, title, device, markup, shown, onLoad, onError, full, onExit}) {
   const box = useRef(), area = useRef(), own = useRef(), iframe = frame || own, image = useRef()
   const [scale, setScale] = useState(0)
   const {width, height} = device, edge = device.frame === 'phone' ? 14 : device.frame ? 10 : 0
@@ -64,7 +64,7 @@ export function ScreenStage({ref, frame, src, picture, title, device, markup, sh
     <div className={cn('screen-frame absolute top-1/2 left-1/2 origin-center', edge > 0 && 'bg-device shadow-xl')}
       style={{width: outer[0], height: outer[1], padding: edge, borderRadius: device.frame === 'phone' ? 46 : edge, transform: `translate(-50%, -50%) scale(${scale})`}}>
       <div className="relative size-full overflow-hidden" style={{borderRadius: device.frame === 'phone' ? 34 : 0}}>
-        {picture ? <img ref={image} src={picture} alt={title} className="size-full"/>
+        {picture ? <img ref={image} src={picture} alt={title} onLoad={onLoad} onError={onError} className="size-full"/>
           : <iframe ref={iframe} title={title} src={src} onLoad={onLoad} width={width} height={height}/>}
       </div>
     </div>

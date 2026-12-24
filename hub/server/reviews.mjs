@@ -8,14 +8,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {config, local, root} from './config.mjs'
-import {HubError, need, readJson, rel, text, write, writeJson} from './files.mjs'
+import {HubError, need, readJson, rel, stamp, text, write, writeJson} from './files.mjs'
 import {readBrief} from './briefs.mjs'
 import {subjects} from './catalog.mjs'
 
 export const READY = 'Ready for review', AUDIT = 'Waiting for audit', QUEUED = 'Queued', WORKING = 'In progress', APPROVED = 'Approved'
 const store = () => path.join(root, config().reviews)
 export const shots = path.join(root, config().feedback, 'shots')
-const before = path.join(local, 'before')
+const before = path.join(local, 'before'), aside = path.join(local, 'before-approved')
 const notesFile = path.join(root, config().feedback, 'notes.md')
 const arrival = () => config().auditFirst ? AUDIT : READY
 // A file name for an id. When two ids would share one, the hash keeps them apart.
@@ -38,7 +38,8 @@ function fingerprint(files) {
   try {
     const all = files.map(digest)
     if (!all.length || Date.now() - Math.max(...all.map(d => d.mtime)) < 1000) return null
-    return createHash('sha256').update(all.map(d => d.hash).join('')).digest('hex')
+    const sum = () => createHash('sha256').update(all.map(d => d.hash).join('')).digest('hex')
+    return all.length > 1 ? sum() : all[0].alone ||= sum() // most have one file, and this is asked of all of them every few seconds
   } catch (e) {
     if (['ENOENT', 'EACCES', 'EBUSY'].includes(e.code)) return null
     throw e
@@ -82,6 +83,25 @@ export function beforeFile(id, index) {
   const name = fs.readdirSync(folder).find(n => n.startsWith(index + '.'))
   return name ? path.join(folder, name) : null
 }
+// An approval puts the version before away. It is kept for a while, because an approval can be taken back.
+const ASIDE = 20
+function putAside(id) {
+  const from = path.join(before, slug(id)), to = path.join(aside, slug(id))
+  fs.rmSync(to, {recursive: true, force: true})
+  if (!fs.existsSync(from)) return
+  fs.mkdirSync(aside, {recursive: true})
+  fs.renameSync(from, to)
+  fs.utimesSync(to, new Date(), new Date())
+  const old = fs.readdirSync(aside).map(name => ({name, at: fs.statSync(path.join(aside, name)).mtimeMs})).sort((a, b) => b.at - a.at).slice(ASIDE)
+  for (const {name} of old) fs.rmSync(path.join(aside, name), {recursive: true, force: true})
+}
+function bringBack(id) {
+  const from = path.join(aside, slug(id)), to = path.join(before, slug(id))
+  if (!fs.existsSync(from)) return
+  fs.rmSync(to, {recursive: true, force: true})
+  fs.mkdirSync(before, {recursive: true})
+  fs.renameSync(from, to)
+}
 const beforeList = id => {
   const folder = path.join(before, slug(id))
   if (!fs.existsSync(folder)) return undefined
@@ -123,12 +143,12 @@ export function refresh() {
 }
 
 export function reviews() {
-  const {all, list} = refresh()
+  const {all, list} = refresh(), sentBack = new Set(fs.existsSync(before) ? fs.readdirSync(before) : [])
   const out = {}
   for (const [id, record] of Object.entries(all)) {
     if (!list.has(id) && !record.notes.length) continue
     const {history, ...rest} = record
-    out[id] = {...rest, name: list.get(id)?.name || id, type: list.get(id)?.type || 'gone', url: list.get(id)?.url || null, picture: list.get(id)?.picture, before: beforeList(id)}
+    out[id] = {...rest, name: list.get(id)?.name || id, type: list.get(id)?.type || 'gone', url: list.get(id)?.url || null, picture: list.get(id)?.picture, before: sentBack.has(slug(id)) ? beforeList(id) : undefined}
   }
   return out
 }
@@ -157,8 +177,9 @@ function saveShot(id, number, data) {
 function newNote(id, record, body) {
   const words = text(body.text, 6000)
   need(words, 'Write what should change')
-  const number = Math.max(0, ...record.notes.map(n => n.number), record.lastNote || 0) + 1
+  const key = text(body.key, 60), number = Math.max(0, ...record.notes.map(n => n.number), record.lastNote || 0) + 1
   const note = {number, text: words, state: 'Open', by: text(body.by, 60) || config().reviewer, at: new Date().toISOString()}
+  if (key) note.key = key
   if (text(body.file)) note.file = text(body.file, 60)
   if (point(body.view?.position, 3) && point(body.view?.target, 3)) note.view = {position: body.view.position, target: body.view.target}
   if (point(body.pin?.point, 3)) note.pin = {point: body.pin.point, ...(text(body.pin.part) && {part: text(body.pin.part)})}
@@ -168,41 +189,61 @@ function newNote(id, record, body) {
   return note
 }
 
+// An approval is for what was on the screen. The page says which files it drew: `files` has the version in
+// each one's address, `digest` stands for a page with all that belongs to it. `now` is what is on the disk.
+function sameAsSeen(subject, record, now, {files, digest: seen}) {
+  need(subject.files.every(f => fs.existsSync(f)), 'The file is not there any more', 404)
+  need(now, 'It is being written right now. Look at it again in a moment.', 409)
+  const changed = files !== undefined && (!Array.isArray(files) || files.length !== subject.files.length || subject.files.some((f, i) => stamp(f) !== files[i]))
+    || seen !== undefined && !(typeof seen === 'string' && same(now, seen))
+  need(!changed && same(record.digest, now), 'It changed after you looked at it. Look at it again.', 409)
+}
+const AS_IS = 'Approved as it is'
+
 export function act(id, body) {
-  const {all, list} = refresh()
+  const {all, list} = refresh(), next = change(all, list, id, body)
+  save(all, list)
+  return next
+}
+
+// One change to one record of `all`. Whoever calls it saves.
+function change(all, list, id, body) {
   const subject = list.get(id)
   // A mockup nobody has to look at gets its record with the first note.
   const record = all[id] || (subject && {notes: [], digest: fingerprint(subject.files), status: arrival(), revision: 0})
   need(record, 'Nothing here is called ' + id, 404)
-  if (body.revision !== undefined && body.revision !== record.revision) throw new HubError(409, 'This changed since you opened it. Look at it again, then repeat that.')
+  if (body.action === 'approve' && subject) sameAsSeen(subject, record, fingerprint(subject.files), body)
+  if (body.revision !== undefined && body.revision !== record.revision) throw new HubError(409, 'Someone changed this first. Nothing was saved. Try again.')
   const note = body.note === undefined ? null : record.notes.find(n => n.number === Number(body.note))
-  const change = next => ({...record, revision: record.revision + 1, updatedAt: new Date().toISOString(), notes: record.notes.map(n => n === note ? next : n)})
+  const noted = next => ({...record, revision: record.revision + 1, updatedAt: new Date().toISOString(), notes: record.notes.map(n => n === note ? next : n)})
   const ofNote = () => need(note, 'That note is not here any more', 404)
   let next
   switch (body.action) {
     case 'note': {
       need(subject, 'The file is not there any more', 404)
+      // Sent once more because the answer got lost on the way: it is here already.
+      if (text(body.key, 60) && record.notes.some(n => n.key === text(body.key, 60) && n.text === text(body.text, 6000) && JSON.stringify(n.marks) === JSON.stringify(cleanMarks(body.marks)))) { next = record; break }
       const added = newNote(id, record, body)
       const withNote = {...record, notes: [...record.notes, added], lastNote: added.number}
       if (record.status === WORKING || record.status === QUEUED) next = {...withNote, revision: record.revision + 1, updatedAt: added.at}
       else { keepBefore(subject); next = move({...withNote, approvedBy: undefined}, QUEUED, 'sent back') }
       break
     }
-    case 'edit': ofNote(); need(text(body.text, 6000), 'Write what should change'); next = change({...note, text: text(body.text, 6000), editedAt: new Date().toISOString()}); break
+    case 'edit': ofNote(); need(text(body.text, 6000), 'Write what should change'); next = noted({...note, text: text(body.text, 6000), editedAt: new Date().toISOString()}); break
     case 'fix':
       ofNote(); need(note.state === 'Open', 'Note ' + note.number + ' is already marked fixed', 409); need(text(body.why, 2000), 'Say what was fixed')
-      next = change({...note, state: 'Fixed', fixed: {by: text(body.by, 60) || config().reviewer, at: new Date().toISOString(), why: text(body.why, 2000)}}); break
+      next = noted({...note, state: 'Fixed', fixed: {by: text(body.by, 60) || config().reviewer, at: new Date().toISOString(), why: text(body.why, 2000)}}); break
     case 'reopen': {
       ofNote(); need(note.state === 'Fixed', 'Note ' + note.number + ' is already open', 409)
       const {fixed, ...rest} = note
-      next = change({...rest, state: 'Open', reopened: (note.reopened || 0) + 1, text: text(body.text, 6000) ? note.text + '\n\nStill wrong: ' + text(body.text, 6000) : note.text, lastFix: fixed})
+      next = noted({...rest, state: 'Open', reopened: (note.reopened || 0) + 1, text: text(body.text, 6000) ? note.text + '\n\nStill wrong: ' + text(body.text, 6000) : note.text, lastFix: fixed})
       if (subject && [READY, AUDIT, APPROVED].includes(record.status)) { keepBefore(subject); next = move({...next, approvedBy: undefined}, QUEUED, 'sent back') }
       break
     }
     case 'delete':
       ofNote()
       if (note.shot && path.dirname(path.resolve(root, note.shot)) === shots) fs.rmSync(path.resolve(root, note.shot), {force: true})
-      next = {...change(note), notes: record.notes.filter(n => n !== note)}
+      next = {...noted(note), notes: record.notes.filter(n => n !== note)}
       break
     case 'start': need([QUEUED, WORKING].includes(record.status), 'Only something in the queue can be started', 409); next = move(record, WORKING, 'started', body.brief ? {brief: body.brief, startedAt: new Date().toISOString(), changed: undefined} : {}); break
     case 'ready': need(record.status !== APPROVED, 'It is already approved', 409); next = move(record, READY, 'ready'); break
@@ -210,24 +251,32 @@ export function act(id, body) {
       need(subject, 'The file is not there any more', 404)
       need([READY, AUDIT].includes(record.status), 'Approve works once a file is ready for review', 409)
       const by = text(body.by, 60) || config().reviewer, at = new Date().toISOString()
-      next = move({...record, digest: fingerprint(subject.files) || record.digest, notes: record.notes.map(n => n.state === 'Open' ? {...n, state: 'Fixed', fixed: {by, at, why: 'Approved as it is'}} : n)}, APPROVED, 'approved', {approvedBy: by, approvedAt: at})
-      fs.rmSync(path.join(before, slug(id)), {recursive: true, force: true})
+      next = move({...record, notes: record.notes.map(n => n.state === 'Open' ? {...n, state: 'Fixed', fixed: {by, at, why: AS_IS}} : n)}, APPROVED, 'approved', {approvedBy: by, approvedAt: at})
+      putAside(id)
+      break
+    }
+    // An approval by mistake: everything stands as it did before it.
+    case 'undo': {
+      need(record.status === APPROVED, 'It is not approved any more', 409)
+      const stood = (record.history || []).findLast(h => h.status !== APPROVED)?.status
+      const notes = record.notes.map(n => { if (n.fixed?.why !== AS_IS || n.fixed.at !== record.approvedAt) return n; const {fixed, ...rest} = n; return {...rest, state: 'Open'} })
+      next = move({...record, notes, approvedBy: undefined, approvedAt: undefined}, stood === AUDIT ? AUDIT : READY, 'taken back')
+      bringBack(id)
       break
     }
     default: throw new HubError(400, 'Unknown review action')
   }
-  all[id] = next
-  save(all, list)
-  return next
+  return all[id] = next
 }
 
-// Approve several at once. Anything that changed meanwhile is left alone and named.
+// Approve several at once, or take that back (`undo` on an item). Anything that changed meanwhile is left alone and named.
 export function approveMany(items, by) {
-  need(Array.isArray(items) && items.length && items.length <= 500, 'Choose what to approve')
-  const left = []
-  for (const {id, revision} of items) {
-    try { act(id, {action: 'approve', revision, by}) } catch (e) { if (!(e instanceof HubError)) throw e; left.push({id, reason: e.message}) }
+  need(Array.isArray(items) && items.length && items.length <= 2000, 'Choose what to approve')
+  const {all, list} = refresh(), left = []
+  for (const {id, revision, files, digest, undo} of items) {
+    try { change(all, list, id, undo ? {action: 'undo', revision} : {action: 'approve', revision, files, digest, by}) } catch (e) { if (!(e instanceof HubError)) throw e; left.push({id, reason: e.message}) }
   }
+  if (left.length < items.length) save(all, list)
   return {approved: items.length - left.length, left}
 }
 

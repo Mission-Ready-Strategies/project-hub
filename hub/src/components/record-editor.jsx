@@ -1,129 +1,99 @@
-import {useState} from 'react'
-import {Trash2} from 'lucide-react'
-import {go} from '@/app/navigate'
-import {Button} from '@/components/ui/button'
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
-import {AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle} from '@/components/ui/alert-dialog'
-import {Field, FieldError, FieldGroup, FieldLabel} from '@/components/ui/field'
+import {useRef} from 'react'
+import {go} from '@/app/go'
+import {useReview} from '@/app/review'
+import {Menu} from '@/components/controls'
+import {DateField} from '@/components/date-field'
+import {FormShell, MoreFields} from '@/components/form-shell'
+import {StatusMark, statusWord} from '@/components/status-mark'
+import {Field, FieldLabel} from '@/components/ui/field'
 import {Input} from '@/components/ui/input'
 import {Textarea} from '@/components/ui/textarea'
-import {Menu} from '@/components/controls'
-import {Spinner} from '@/components/ui/spinner'
-import {DateField} from '@/components/date-field'
+import {waitsFields, withStatus} from '@/features/work/waits-fields'
+import {saveOnto, useForm} from '@/hooks/use-form'
+import {getJson} from '@/lib/api'
+import {formatDate} from '@/lib/format'
 
 export const itemKinds = ['Task', 'Issue', 'Playtest', 'Goal', 'Milestone']
 export const itemStatuses = ['Queued', 'In progress', 'Blocked', 'Done']
-const none = 'none'
-const nouns = {documents: 'document'}
+const none = 'none', nouns = {documents: 'document'}
+const names = {title: 'the title', status: 'the status', area: 'the area', owner: 'the owner', due: 'the due date', notes: 'the details', parent: 'where it belongs', markdown: 'the text', waitsFor: 'who it waits for', step: 'the step', link: 'the link'}
+// Who it waits for, the step and the link are one answer: server/task-fields.mjs.
+const together = ['waitsFor', 'step', 'link']
 
 function slugOf(title) {
   return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'document'
 }
 
 export function RecordEditor({spec, data, commit, close}) {
-  const {collection, record} = spec
-  // Search and a menu are gone by the time this closes, so their button gets the keyboard back.
-  const [opener] = useState(() => {
-    const from = document.activeElement, menu = from?.closest('[role="menu"][aria-labelledby]')
-    return from?.closest('[cmdk-root]') ? document.querySelector('button[aria-label="Search the hub"]:not([inert] *)')
-      : menu ? document.getElementById(menu.getAttribute('aria-labelledby')) : from
-  })
-  const [value, setValue] = useState(record)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [ask, setAsk] = useState(null)
-  const patch = (key, next) => setValue(v => ({...v, [key]: next}))
-  const dirty = JSON.stringify(record) !== JSON.stringify(value)
-  const noun = collection === 'items' ? (value.kind || 'item').toLowerCase() : nouns[collection]
-  const parentKind = value.kind === 'Milestone' ? 'Goal' : 'Milestone'
+  const {collection, record} = spec, {statusFromWork, waiters, reviewer} = useReview(), isText = collection === 'documents'
+  const form = useForm(record, [collection, record.id || ['new', record.kind, record.parent].filter(Boolean).join(' ')].join('/'))
+  const {value, set: setValue, patch} = form, revision = useRef(spec.revision)
+  const noun = isText ? nouns.documents : (value.kind || 'item').toLowerCase()
+  const parentKind = value.kind === 'Milestone' ? 'Goal' : 'Milestone', isTask = !isText && !['Goal', 'Milestone'].includes(value.kind)
 
-  async function save(remove = false) {
-    setBusy(true)
-    setError('')
-    try {
-      const updated = await commit({collection, record: value, revision: spec.revision, remove})
-      if (collection === 'documents' && !record.id) {
-        const doc = updated.documents.find(d => d.id === slugOf(value.title || ''))
-        if (doc) go('/documents/' + doc.id)
-      }
-      close()
-    } catch (e) {
-      setError(e.message)
-      setBusy(false)
+  // The newest of it, for when somebody else saved in between.
+  async function newest() {
+    const now = await getJson('/api/project'), found = now[collection].find(r => r.id === record.id)
+    return {record: record.id ? found : record, revision: found?.revision}
+  }
+  async function save() {
+    if (record.id && !form.dirty) return
+    const updated = await saveOnto(form, {revision, names, together, newest, send: (value, revision) => commit({collection, record: value, revision, made: form.made})})
+    if (isText && !record.id) {
+      const doc = updated.documents.find(d => d.id === slugOf(form.latest().value.title || ''))
+      form.forget()
+      if (doc) go('/documents/' + doc.id)
     }
   }
-  const dismiss = () => {
-    if (busy) return
-    if (dirty) setAsk('discard')
-    else close()
+  async function remove() {
+    try { await commit({collection, record: {id: record.id}, revision: revision.current, remove: true}) } catch (e) {
+      const next = await newest().catch(() => null)
+      if (!next || next.record && next.revision === revision.current) throw e
+      // Somebody else deleted it already.
+      if (!next.record) return
+      revision.current = next.revision
+      form.onto(next.record, together)
+      throw Error('Somebody else changed it meanwhile. Look at it again before you delete it.')
+    }
   }
 
+  const says = (key, value) => key === 'parent' ? data.items.find(r => r.id === value)?.title : key === 'status' ? statusWord(value) : key === 'due' ? value && formatDate(value) : value
   const text = (key, label, props = {}) => <Field>
     <FieldLabel htmlFor={'f-' + key}>{label}</FieldLabel>
     <Input name={key} id={'f-' + key} value={value[key] ?? ''} maxLength={180} onChange={e => patch(key, e.target.value)} {...props}/>
   </Field>
   const choice = (key, label, options, onChange = next => patch(key, next)) => <Field>
     <FieldLabel htmlFor={'f-' + key}>{label}</FieldLabel>
-    <Menu id={'f-'+key} label={label} value={value[key] || none} onChange={onChange} className="w-full"
-      items={options.map(o => Array.isArray(o) ? o : [o,o])}/>
+    <Menu id={'f-' + key} label={label} value={value[key] || none} onChange={onChange} className="w-full"
+      items={options.map(o => Array.isArray(o) ? o : [o, o])}/>
   </Field>
-  const area = (key, label, rows = 4, props = {}) => <Field>
+  const area = (key, label, props = {}) => <Field>
     <FieldLabel htmlFor={'f-' + key}>{label}</FieldLabel>
-    <Textarea name={key} id={'f-' + key} rows={rows} value={value[key] || ''} maxLength={key === 'markdown' ? 400000 : 12000} onChange={e => patch(key, e.target.value)} {...props}/>
+    <Textarea name={key} id={'f-' + key} className="max-h-(--text-room) min-h-24!" rows={4} value={value[key] || ''} maxLength={12000} onChange={e => patch(key, e.target.value)} {...props}/>
   </Field>
-  const date = (key, label) => <Field>
-    <FieldLabel htmlFor={'f-' + key}>{label}</FieldLabel>
-    <DateField id={'f-' + key} value={value[key] || ''} onChange={next => patch(key, next)} clearable/>
-  </Field>
+  const status = statusFromWork && !isTask
+    ? <Field><FieldLabel asChild><span>Status</span></FieldLabel><p className="flex min-h-9 items-center gap-3 text-sm"><StatusMark value={value.status}/><span className="text-muted-foreground">Follows the work in it</span></p></Field>
+    : choice('status', 'Status', itemStatuses.map(s => [s, statusWord(s)]), next => setValue(v => withStatus(v, next, form.first)))
+  // A new one has not begun, so its status is one of the things nobody has to look at.
+  const seldom = [value.area, value.owner, value.due && 'due ' + formatDate(value.due), !value.id && isTask && value.status !== 'Queued' && statusWord(value.status)].filter(Boolean)
 
-  return <>
-    <Dialog open onOpenChange={open => {if (!open) dismiss()}}>
-      <DialogContent onCloseAutoFocus={event => {event.preventDefault(); (opener?.isConnected ? opener : document.getElementById(opener?.id))?.focus({preventScroll:true})}} className={collection === 'documents' ? 'sm:max-w-3xl' : 'sm:max-w-xl'} onInteractOutside={e => {if (dirty) e.preventDefault()}}>
-        <form aria-label={(value.id ? 'Edit ' : 'New ') + noun} aria-describedby={error ? 'save-error' : undefined} className="record-form flex min-h-0 min-w-0 flex-col gap-4" onSubmit={e => {e.preventDefault(); save()}}>
-          <DialogHeader>
-            <DialogTitle>{(value.id ? 'Edit ' : 'New ') + noun}</DialogTitle>
-            <DialogDescription className="sr-only">Changes save to the files in Planning.</DialogDescription>
-          </DialogHeader>
-          <FieldGroup className="min-h-0 max-h-96 gap-5 overflow-y-auto px-0.5">
-            {collection === 'items' && <>
-              {text('title', 'Title', {required: true, autoFocus: true})}
-              <div className="grid gap-5 sm:grid-cols-2">
-                {!value.id
-                  ? choice('kind', 'Type', itemKinds, kind => setValue(v => ({...v, kind, parent: ''})))
-                  : text('area', 'Area')}
-                {choice('status', 'Status', itemStatuses)}
-              </div>
-              {value.kind !== 'Goal' && choice('parent', parentKind, [[none, 'None'], ...data.items.filter(r => r.kind === parentKind).map(r => [r.id, r.title])],
-                parent => patch('parent', parent === none ? '' : parent))}
-              {!value.id && text('area', 'Area')}
-              <div className="grid gap-5 sm:grid-cols-2">{text('owner', 'Owner')}{date('due', 'Target date')}</div>
-              {area('notes', 'Notes')}
-            </>}
-            {collection === 'documents' && <>
-              {!value.id && text('title', 'Document name', {autoFocus: true, required: true, maxLength: 72})}
-              {area('markdown', 'Markdown', 16, {className: 'font-mono text-xs leading-relaxed'})}
-            </>}
-          </FieldGroup>
-          {error && <FieldError id="save-error" role="alert">{error}</FieldError>}
-          <DialogFooter className="shrink-0 flex-row justify-end gap-2">
-            {value.id && collection !== 'documents' && <Button type="button" variant="ghost" className="mr-auto text-destructive hover:text-destructive" disabled={busy} onClick={() => setAsk('delete')}><Trash2/>Delete</Button>}
-            <Button type="button" variant="outline" onClick={dismiss}>Cancel</Button>
-            <Button type="submit" disabled={busy}>{busy && <Spinner/>}{busy ? 'Saving' : 'Save'}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-    <AlertDialog open={!!ask} onOpenChange={open => {if (!open) setAsk(null)}}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{ask === 'delete' ? 'Delete this ' + noun + '?' : 'Discard your changes?'}</AlertDialogTitle>
-          <AlertDialogDescription>{ask === 'delete' ? 'It is removed from the planning file. This cannot be undone here.' : 'Your edits to this ' + noun + ' have not been saved.'}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{ask === 'delete' ? 'Keep it' : 'Keep editing'}</AlertDialogCancel>
-          <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={() => ask === 'delete' ? save(true) : close()}>{ask === 'delete' ? 'Delete' : 'Discard'}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  </>
+  return <FormShell form={form} title={(value.id ? 'Edit ' : 'New ') + noun} names={names} says={says} confirm="Save" save={save} close={close}
+    className={isText ? 'sm:max-w-3xl' : 'sm:max-w-xl'} style={isText ? {'--text-room': 'max(5rem, min(70dvh, calc(var(--visible-height, 100dvh) - 13rem)))'} : undefined}
+    remove={value.id && !isText ? {title: 'Delete this ' + noun + '?', description: 'It leaves the tracker. This cannot be undone.', run: remove} : undefined}>
+    {isText ? <>
+      {!value.id && text('title', 'Document name', {autoFocus: true, required: true, maxLength: 72})}
+      {area('markdown', 'Text', {rows: 16, maxLength: 400000, className: 'max-h-(--text-room) min-h-(--text-room) font-mono text-xs leading-relaxed'})}
+    </> : <>
+      {text('title', 'Title', {required: true, autoFocus: true})}
+      {area('notes', 'Details')}
+      {value.id && status}
+      {waitsFields({value, setValue, record: form.first, text, choice, waiters, reviewer})}
+      {value.kind !== 'Goal' && choice('parent', parentKind, [[none, 'None'], ...data.items.filter(r => r.kind === parentKind).map(r => [r.id, r.title])],
+        parent => patch('parent', parent === none ? '' : parent))}
+      <MoreFields facts={seldom.length ? seldom : ['area, owner', !value.id && isTask && 'status', 'due date']}>
+        <div className="grid gap-5 sm:grid-cols-2">{text('area', 'Area')}{text('owner', 'Owner')}{!value.id && isTask && status}
+          <Field><FieldLabel htmlFor="f-due">Due</FieldLabel><DateField id="f-due" value={value.due || ''} onChange={next => patch('due', next)} clearable/></Field></div>
+      </MoreFields>
+    </>}
+  </FormShell>
 }

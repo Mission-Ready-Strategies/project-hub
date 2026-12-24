@@ -1,10 +1,9 @@
 import {useState} from 'react'
-import {CircleCheck, CircleDot, EllipsisVertical, Eye, Pencil, RotateCcw, Ruler, Trash2} from 'lucide-react'
+import {CircleCheck, CircleDot, Eye, Pencil, RotateCcw, Trash2} from 'lucide-react'
 import {Button} from '@/components/ui/button'
-import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
 import {Facts} from '@/components/facts'
 import {ConfirmDialog, PromptDialog} from '@/components/prompt-dialog'
-import {RuleDialog} from '@/features/rules/rule-dialog'
+import {RowAction, RowMenu} from '@/components/row-menu'
 import {useReview} from '@/app/review'
 import {formatTime, plural} from '@/lib/format'
 import {cn} from '@/lib/utils'
@@ -14,32 +13,27 @@ export const shotUrl = note => note.shot && '/shots/' + note.shot.split('/').pop
 // Where on the work a note points, in words.
 export const whereOf = note => [
   note.pin?.part, note.file && note.file !== 'File' && note.file,
-  note.screen?.label, note.screen?.device,
+  note.screen?.label, note.screen?.device === 'Desktop' ? 'Computer' : note.screen?.device,
   note.marks?.length > 0 && plural(note.marks.length, 'mark'),
 ].filter(Boolean)
 
 // Everything one note can do. Used beside the work and on the Notes page.
 export function NoteActions({id, name, note}) {
-  const {send} = useReview()
+  const {send, lead} = useReview()
   const [ask, setAsk] = useState(null)
   const act = (body, done) => send(id, {note: note.number, ...body}, done)
   const open = note.state === 'Open', close = () => setAsk(null)
   return <>
     <Button size="sm" variant="ghost" className="text-muted-foreground max-sm:h-11" onClick={() => setAsk(open ? 'fix' : 'reopen')}>
       {open ? <CircleCheck/> : <RotateCcw/>}{open ? 'Mark fixed' : 'Reopen'}</Button>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label={'More for note ' + note.number} className="text-muted-foreground max-sm:size-11"><EllipsisVertical/></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44">
-        <DropdownMenuItem onSelect={() => setAsk('rule')}><Ruler/>Make it a rule</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setAsk('edit')}><Pencil/>Edit</DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onSelect={() => setAsk('delete')}><Trash2/>Delete</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-    {ask === 'fix' && <PromptDialog title={'Mark note ' + note.number + ' fixed'} label="What was fixed?" confirm="Mark fixed" close={close} onSubmit={why => act({action: 'fix', why}, 'Note ' + note.number + ' is fixed')}/>}
-    {ask === 'reopen' && <PromptDialog title={'Reopen note ' + note.number} label="What is still wrong?" optional confirm="Reopen" close={close} onSubmit={text => act({action: 'reopen', text}, name + ' goes back in the queue')}/>}
-    {ask === 'edit' && <PromptDialog title={'Edit note ' + note.number} label="Note" initial={note.text} confirm="Save" close={close} onSubmit={text => act({action: 'edit', text}, 'Saved')}/>}
+    <RowMenu id={'note-' + id.replace(/\W/g, '-') + '-' + note.number} name={'note ' + note.number}>
+      <RowAction icon={Pencil} onSelect={() => setAsk('edit')}>Edit</RowAction>
+      <RowAction icon={Trash2} variant="destructive" onSelect={() => setAsk('delete')}>Delete</RowAction>
+    </RowMenu>
+    {ask === 'fix' && <PromptDialog draft={'note/fix/' + id + '/' + note.number} title={'Mark note ' + note.number + ' fixed'} label="What was fixed?" confirm="Mark fixed" close={close} onSubmit={why => act({action: 'fix', why}, 'Note ' + note.number + ' is fixed')}/>}
+    {ask === 'reopen' && <PromptDialog draft={'note/reopen/' + id + '/' + note.number} title={'Reopen note ' + note.number} label="What is still wrong?" optional confirm="Reopen" close={close} onSubmit={text => act({action: 'reopen', text}, name + ' waits for ' + lead + ' again')}/>}
+    {ask === 'edit' && <PromptDialog draft={'note/edit/' + id + '/' + note.number} title={'Edit note ' + note.number} label="Note" initial={note.text} confirm="Save" close={close} onSubmit={text => act({action: 'edit', text}, 'Saved')}/>}
     {ask === 'delete' && <ConfirmDialog title={'Delete note ' + note.number + '?'} description="The note and its picture are removed for everyone." confirm="Delete" close={close} onConfirm={() => act({action: 'delete'}, 'Note deleted')}/>}
-    {ask === 'rule' && <RuleDialog rule={{body: note.text, from: name + ', note ' + note.number}} close={close}/>}
   </>
 }
 
@@ -59,7 +53,7 @@ export function NoteBody({note, className}) {
 
 // The list beside the work. Showing a note takes the stage back to what its writer saw.
 export function NoteList({id, name, notes, shown, onShow}) {
-  if (!notes.length) return <p className="text-sm text-muted-foreground">No notes yet. Mark it up or write what should change.</p>
+  if (!notes.length) return <p className="text-sm text-muted-foreground">No notes yet. Draw on it or write what should change.</p>
   const sorted = notes.toSorted((a, b) => (a.state === 'Open' ? 0 : 1) - (b.state === 'Open' ? 0 : 1) || b.number - a.number)
   return <ol className="space-y-1">
     {sorted.map(note => {

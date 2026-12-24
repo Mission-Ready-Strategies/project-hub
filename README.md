@@ -2,7 +2,7 @@
 
 A local web page for running a project with AI agents. See what ChatGPT and Claude are working on, keep Blender builds in line, mark up models and screens right where something is wrong, and hand those notes back to an agent.
 
-![The overview, with five pieces ready to look at](docs/overview.jpg)
+![The overview, with what needs you at the top](docs/overview.jpg)
 
 Everything is stored as plain files in your project. There is no account, no database and no cloud service.
 
@@ -10,19 +10,27 @@ Everything is stored as plain files in your project. There is no account, no dat
 
 | Page | What it is for |
 | --- | --- |
-| **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See what each one is doing, its log, its report, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up by themselves. |
+| **Overview** | What needs you, one thing at a time and what holds up the most first. Below it: who is working, the next build and your goals. |
+| **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See who works, who is stuck, what came out of it, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up by themselves. |
+| **Goals** and **Milestones** | The big things you want and the steps to each: how far along it is, what is left, what is blocked or late. |
+| **Tracker** | Tasks, issues and playtests. A task that waits for someone says for whom, what they have to do and where. |
+| **Builds** | What goes out next and after that. Each build lists its pieces and the steps before testers and then everyone get it, says what is your turn, and writes its update message as you go. |
 | **Blender builds** | Every build takes its turn, so ten agents never fill your memory at once. Limits for normal builds and large scenes, pause, reorder and stop. |
-| **Asset review** | Turn 3D models around, look at each part, its triangles and its size, and compare with the version you sent back. Pictures, sound and video work too. N opens the next one that waits for you, J and K go through the list, and the panel can sit below a wide picture. |
+| **Asset review** | Turn 3D models around, look at each part, its triangles and its size, and compare with the one you sent back. Pictures, sound and video work too. |
 | **UI playground** | Your real interface on every device you list, with its numbers, states and events under your control. |
-| **Mockups** | HTML pages and pictures on a phone or a desktop. |
+| **Mockups** | HTML pages and pictures on a phone or a computer. |
 | **Store art** | The icon, thumbnails, ads and badges for your store page, side by side the way people see them. |
 | **Sounds** | Every sound with what it is for, played one by one or in a row. |
 | **Agent eyes** | The pictures Claude's agents look at, newest first: screenshots, renders, pages in a browser. Zoom in, read what the agent said before it, or send one to Mockups and draw on it. |
 | **Notes** | Draw on any of these and write what should change. The note keeps the camera, the part, the screen and a picture of your marks. |
 | **Rules** | The short list every agent reads before it starts. Notes that keep coming back become rules. |
-| **Goals** | The big things you want and the milestones to each: how far along it is, what is next, what is late, and what is ready to be closed. |
-| **Builds** | What goes out next and after that. Each build lists its pieces and the steps before testers and then everyone get it, says what is your turn, and writes its update message as you go. |
-| **Tracker** | Goals, milestones, tasks, issues and playtests, with documents beside them. |
+| **Documents** | Markdown files, with headings and a search through all of them. |
+
+One tap on **Good** approves a piece and opens the next one, and **Undo** takes it back. What you were writing is still there after a reload.
+
+On a keyboard, `A` is Good, `N` opens the next one that waits for you, `J` and `K` go through the list and `M` draws. `⌘K`, or `Ctrl K`, finds anything. The panel with the notes can sit below a wide picture.
+
+![The hub on a phone](docs/phone.jpg)
 
 ![Marking up a model](docs/markup.jpg)
 
@@ -67,12 +75,12 @@ This copies the hub in without changing a file that is already there, except for
 
 ## How a piece of work goes round
 
-1. You write a brief, or press **Brief an agent** on something with open notes. The brief is filled in from the notes.
+1. You write a brief, or press **Start an agent** on something with open notes. The brief is filled in from the notes.
 2. The agent reads the rules and the notes, does the work and reports back.
-3. The new version shows up under **Ready for you**.
-4. You approve it, or draw on it and send it back. The **version before** button shows what changed.
+3. What it changed shows up under **Waiting for you**, and on the Overview.
+4. You approve it, or draw on it and send it back. `B` switches to the version before, so you see what changed.
 
-The queue starts paused. Nothing runs until you turn it on.
+The queue starts paused. No agent starts until you press **Resume**.
 
 ## How a build goes out
 
@@ -80,7 +88,7 @@ A build is a few finished pieces that go out together, named after what is in it
 
 1. Put pieces in the list and link them to the tracker and a milestone. Lock the list when it is settled: from then on every change needs a reason and is written down.
 2. When every piece is ready and the steps are ticked, you publish it to testers and say on the page which version it became. It takes in the build testers had, message included, unless you keep the two apart.
-3. When testers are happy you publish it to everyone and say so again. Hide any line that not everyone needs to read, copy the message and post it where you like, such as Discord. The hub posts nothing.
+3. When testers are happy you publish it to everyone and say so again. Hide any line that not everyone needs to read, copy the message and post it where you like, such as Discord. A message that is too long for one post is cut into parts, each with its own copy button. The hub posts nothing.
 
 Two builds that wait can be merged, and undone until something in them changes. The two places are called Test and Live until you name them in `hub.config.json`.
 
@@ -151,12 +159,17 @@ These are in `hub.config.json`. Only the port needs a restart.
 | `blender.lineFolder` | Point several projects at one folder, such as `~/.blender-line`, and they share one line |
 | `budgets` | Most triangles for each asset category |
 | `builds.test`, `builds.live` | What the two places a build goes to are called, such as Beta and Store |
-| `builds.messageLimit` | How many characters fit in one update message |
+| `builds.messageLimit` | How many characters fit in one update message. Discord takes 2,000. |
+| `builds.messageEnd` | A last line under every update message, such as where to report a bug |
 | `allowedHosts` | Extra addresses the hub answers to |
 | `reviews`, `feedback`, `rules`, `sounds` | Where these are kept, for a project that has its own places for them |
 | `lists` | A folder of JSON lists of assets, for a project whose scripts write them. Each entry is what an `asset.json` holds, with paths from the project folder. |
 | `mockupsWait` | Off: mockups are there to look at and do not wait for your approval |
 | `startDocument` | The document a newcomer should read first |
+| `waitsFor` | Whom a task can wait for besides you and your lead agent, such as `["The store"]` |
+| `statusFromWork` | On: a goal or milestone is as far as the work in it, and nobody sets that by hand |
+| `timeZone` | Such as `America/New_York`: every page tells the time there. Empty uses the zone of the device. |
+| `icon` | A picture in your project to use as the hub's icon |
 | `unit` | What one unit in a model is called. `meter` shows sizes in meters and centimeters. |
 | `colors` | The color around the page on a phone, in light and in dark |
 
@@ -175,13 +188,13 @@ The hub listens on your computer only, and other websites cannot read from it or
 
 ## Changing the hub
 
-`npm run check` checks the controls, types and build. The pages are React in `hub/src`, and the server is plain Node in `hub/server`. Both restart by themselves when you change them.
+The pages are React in `hub/src`, and the server is plain Node in `hub/server`. After a change to the pages run `npm run build`; the server starts again by itself when its files change. `npm run check` checks the controls, how times are written, the types and the build.
 
 What only your project needs goes in two folders, and every other file stays the same as here:
 
 | Folder | What goes in it |
 | --- | --- |
-| `hub/src/own/` | Your own pages, where old addresses lead now, and the colors |
+| `hub/src/own/` | Your own pages, your own parts of the Overview, Goals and the menu, where old addresses lead now, and the colors |
 | `hub/server/own/` | What those pages ask the server for, and your own source of sounds, screens, agents or builds |
 
 The first lines of `index.jsx` and `index.mjs` in there say what you can add.

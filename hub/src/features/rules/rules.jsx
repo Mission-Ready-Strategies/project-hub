@@ -46,6 +46,7 @@ export function Rules() {
                 </li>)}
               </ol>
             </section>) : <Empty className="border py-12"><EmptyHeader><EmptyTitle>{data.rules.length ? 'No matching rules' : 'No rules yet'}</EmptyTitle>
+              {!data.rules.length && <EmptyDescription>When the same feedback comes up twice, make it a rule so it does not come up a third time.</EmptyDescription>}
               <EmptyDescription>{data.rules.length ? 'Try another word.' : 'When the same feedback comes up twice, make it a rule so it does not come up a third time.'}</EmptyDescription></EmptyHeader></Empty>}
           </TabsContent>
           <TabsContent value="agents">{data.agents ? <Prose>{data.agents}</Prose> : <p className="text-muted-foreground">There is no AGENTS.md in this project yet.</p>}</TabsContent>

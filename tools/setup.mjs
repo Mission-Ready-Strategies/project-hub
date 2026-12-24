@@ -145,7 +145,7 @@ function addTo(folder) {
     fs.copyFileSync(path.join(root, from), path.join(folder, to))
   }
   const pack = readJson(path.join(root, 'package.json'), {})
-  writeJson(path.join(folder, 'hub/package.json'), {...pack, scripts: {start: 'node start.mjs', doctor: 'node ../tools/doctor.mjs', build: 'node scripts/build.mjs', check: 'node scripts/check-controls.mjs && tsc -p . && node scripts/build.mjs'}})
+  writeJson(path.join(folder, 'hub/package.json'), {...pack, scripts: {start: 'node start.mjs', doctor: 'node ../tools/doctor.mjs', build: 'node scripts/build.mjs', check: 'node scripts/check-controls.mjs && node scripts/check-times.mjs && tsc -p . && node scripts/build.mjs'}})
   writeJson(path.join(folder, 'Planning/project.json'), {overview: '', items: []})
   const later = []
   const add = (name, instead, say) => {

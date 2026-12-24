@@ -1,9 +1,13 @@
 import * as React from "react"
+import { useBack } from "@/hooks/use-back"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+function Sheet({
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  useBack(!!props.open, () => props.onOpenChange?.(false))
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
 }
 

@@ -25,6 +25,7 @@ const help = `node tools/hub.mjs <what> [action] ...
   rule add "title" --body "text" [--group name] [--from "where it came from"]
   item list [goal|milestone|task|issue|playtest]
   item add "title" [--kind task] [--parent id] [--due 2026-01-31] [--owner name] [--area name] [--notes "text"]
+           [--waits-for name --step "what to do there" --link /assets]   whose turn it is, and for what
   item update <id> [--status queued|progress|blocked|done] [--title ...]
   item move <id> --before <id>|end          its place: goals and milestones stand in this order on the Goals page
 ${buildHelp}
@@ -138,6 +139,7 @@ const commands = {
 function item(base) {
   const record = {...base}
   for (const key of ['title', 'parent', 'due', 'owner', 'area', 'notes']) if (options[key] !== undefined) record[key] = options[key]
+  for (const [key, option] of [['waitsFor', 'waits-for'], ['step', 'step'], ['link', 'link']]) if (options[option] !== undefined) record[key] = options[option]
   if (options.kind) record.kind = options.kind.charAt(0).toUpperCase() + options.kind.slice(1).toLowerCase()
   if (options.status) record.status = {queued: 'Queued', progress: 'In progress', 'in progress': 'In progress', blocked: 'Blocked', done: 'Done'}[options.status.toLowerCase()] || options.status
   return record

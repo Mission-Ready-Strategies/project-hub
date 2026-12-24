@@ -7,10 +7,10 @@
 
 @font-face{font-family:Inter;src:url(/inter.woff2) format('woff2');font-weight:100 900;font-display:optional}
 
-/* The colors are the project's own: ../own/palette.css. */
+/* The colors and the letters of titles are the project's own: ../own/palette.css. */
 @theme inline {
   --font-sans: Inter, system-ui, sans-serif;
-  --font-display: Inter, system-ui, sans-serif;
+  --font-display: var(--display, Inter), Inter, system-ui, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: Menlo, ui-monospace, monospace;
   /* One corner radius everywhere. */
@@ -79,6 +79,22 @@ html, body { background: var(--background); }
 .hub-main, [data-sidebar="sidebar"] {
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
+/* The bar at the bottom of a phone reaches into the edge the phone keeps for itself. */
+.hub-main:has(> .hub-tabs) { padding-bottom: 0; }
+.hub-tabs { padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
+/* What lies under a message at the bottom. */
+:root { --under: var(--safe-bottom); }
+:root:has(.hub-tabs) { --stage-tall: 54dvh; --stage-short: 44dvh; --under: calc(4rem + var(--safe-bottom)); }
+/* Its close button has the height of its title. */
+.more-sheet > button { display: grid; place-items: center; top: .25rem; right: .25rem; width: 3rem; height: 3rem; }
+.more-sheet { max-height: 88dvh; padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
+@media (height < 480px) {
+  .hub-tabs > ul { height: 3.5rem; }
+  .hub-tab { flex-direction: row; gap: .5rem; }
+}
+/* What is there at once needs no sign that it is loading. */
+.late { animation: late .2s .35s both; }
+@keyframes late { from { opacity: 0; } }
 .hub-bar { white-space: nowrap; }
 .hub-page { overflow-wrap: anywhere; scroll-padding-block: 1rem; }
 .hub-page [data-slot="item-description"] { display: block; overflow: visible; }
@@ -87,13 +103,7 @@ html, body { background: var(--background); }
 .hub-page [data-slot="item-actions"] { max-width: 100%; }
 .hub-page [data-slot="item-group"] > button { min-height: 3.5rem; }
 .hub-page article img { max-width: 100%; height: auto; }
-[data-slot="sidebar"][data-mobile] {
-  height: 100dvh;
-  width: min(calc(20rem + var(--safe-left)), 100% - 3.5rem);
-  padding-right: 0;
-}
-[data-mobile] [data-slot="sidebar-header"] > a { margin-right: 3.5rem; }
-[data-mobile] > button, [data-slot="dialog-close"] {
+[data-slot="dialog-close"] {
   display: grid;
   place-items: center;
   top: .5rem;
@@ -101,9 +111,9 @@ html, body { background: var(--background); }
   width: 2rem;
   height: 2rem;
 }
-[data-mobile] > button { top: calc(var(--safe-top) + .75rem); }
 [data-slot="command-input-wrapper"] { padding-right: 3.5rem; flex: none; }
 [data-slot="command"] { min-height: 0; }
+[data-slot="command-list"] { max-height: 60dvh; }
 [data-slot="command-input"] { min-width: 0; }
 [data-slot="command-item"] { overflow-wrap: anywhere; }
 [data-slot="dialog-content"], [data-slot="alert-dialog-content"] {
@@ -124,20 +134,39 @@ html, body { background: var(--background); }
 .date-sheet { grid-template-rows: auto minmax(0,1fr); }
 .date-sheet [data-slot="calendar"] { margin-inline: auto; }
 [data-slot="select-item"] { overflow-wrap: anywhere; }
+/* A row that is pressed as a whole, or that plays. Its words start on the line of the heading above it,
+   and what shows under the pointer reaches a little further out on both sides. */
+.hub-row { position: relative; isolation: isolate; padding-inline: 0; border-radius: 0; background: none; box-shadow: none; }
+.hub-row::before { content: ""; position: absolute; z-index: -1; inset: 0 -.5rem; border-radius: var(--radius); }
+/* Only where there is a pointer: a phone would keep the row tinted after the tap, as if it were chosen. */
+@media (hover: hover) { .hub-row:is(a, button):hover::before { background: color-mix(in oklab, var(--accent) 60%, transparent); } }
+.hub-row[data-on]::before { background: var(--muted); }
+.hub-row:focus-visible::before { box-shadow: 0 0 0 3px var(--ring); }
+/* The ring around what the keyboard is on, at full strength: at half it can't be seen on paper. */
+:focus-visible, :focus-visible::before { --tw-ring-color: var(--ring); }
+/* On the dark sheet it takes the color of the words there. */
+.bg-sheet { --ring: var(--sheet-foreground); }
+
+/* A table on a narrow page. A row starts with its first cell as the title. Short values follow on one line, each with its
+   name beside it. Figures come last, in columns, so the same number is in the same place in every row. */
 @container (width < 48rem) {
-  .hub-rows :is(table, tbody) { display: block; }
-  .hub-rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .hub-rows tbody tr { display: grid; padding: .75rem; gap: .5rem; }
-  .hub-rows tbody td { display: block; padding: 0; min-width: 0; white-space: normal; text-align: left; }
-  .hub-rows td[data-label]::before {
+  [data-stack] > table, [data-stack] tbody { display: block; }
+  [data-stack] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-stack] tbody tr { display: flex; flex-wrap: wrap; gap: .375rem 1rem; padding: .875rem 1rem; }
+  [data-stack] tbody td { display: block; padding: 0; min-width: 0; max-width: 100%; white-space: normal; text-align: left; }
+  [data-stack] tbody td:first-child { flex: 0 0 100%; }
+  [data-stack] tbody td:is(:empty, [data-unset]) { display: none; }
+  [data-stack] td[data-label]:not(:first-child)::before {
     content: attr(data-label);
-    display: block;
+    margin-right: .375rem;
     color: var(--muted-foreground);
     font-size: var(--text-xs);
-    margin-bottom: .125rem;
   }
-  .hub-rows tbody td:first-child { font-weight: 600; }
+  [data-stack] tbody td[data-numeric]:not(:first-child) { order: 2; flex: 1 1 3.5rem; }
+  [data-stack] tbody td[data-numeric]:not(:first-child)::before { display: block; margin: 0; }
+  [data-stack] tbody tr:has(> td[data-numeric]:not(:first-child))::after { content: ""; order: 1; flex: 0 0 100%; }
 }
+[data-stack] tbody td:first-child { font-weight: 500; }
 
 /* web.tap-targets, web.font-size. Include the hidden sizing tracks so the
    shared Segmented control can switch to Menu before labels collide. */
@@ -147,7 +176,10 @@ html, body { background: var(--background); }
     min-width: 48px;
     min-height: 48px;
   }
-  .hub-bar { min-height: 4rem; }
+  /* The whole row opens it, so its title needs no room of its own. */
+  .hub-page tr[data-open] button { min-width: 0; min-height: 0; }
+  .hub-bar { height: 4rem; }
+  .more-sheet a, .more-sheet button { min-height: 48px; }
   .record-form [data-slot="field-label"], .hub-page [data-slot="input-group-addon"] { min-width: 48px; min-height: 48px; }
   .record-form [data-slot="field"] { gap: 0; }
   .record-form [data-slot="field-group"], .record-form [data-slot="field-group"] .grid { row-gap: .5rem; }
@@ -157,14 +189,15 @@ html, body { background: var(--background); }
   .hub-page [data-slot="item-group"] > button { padding-block: .75rem; min-height: 56px; }
   [data-slot="command-item"] .truncate { white-space: normal; overflow: visible; }
   [data-slot="command-item"] .ml-auto { flex-shrink: 0; }
-  .hub-bar > button svg { width: 1.5rem; height: 1.5rem; }
+  .hub-bar > :is(a, button) svg { width: 1.5rem; height: 1.5rem; }
   /* The room for a thumb around a link in a sentence does not push its line apart. */
   .hub-page article a { display: inline-block; max-width: 100%; padding-block: .6rem; }
   .hub-page article :is(p, li) a { margin-block: -.6rem; }
   [data-slot="sidebar-rail"] { display: none; }
   [data-slot="sidebar-menu"], [data-slot="tiles"], [cmdk-group-items] { gap: .5rem; }
   [cmdk-group-items] { display: grid; }
-  [data-slot="sidebar-menu-button"], .hub-page [data-slot="item-group"] > a { min-height: 3.5rem; }
+  [data-slot="sidebar-menu-button"] { min-height: 3rem; }
+  .hub-page [data-slot="item-group"] > a { min-height: 3.5rem; }
   [data-slot="input-group"] { height: auto; }
   [data-slot="input-group-addon"] { padding-block: 0; }
   [data-slot="command-input-wrapper"] { min-height: 4rem; padding-right: 4rem; }
@@ -198,6 +231,9 @@ html, body { background: var(--background); }
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   }
   [data-slot="dialog-close"] { right: calc(.5rem + var(--safe-right)); top: calc(.5rem + var(--safe-top)); }
+  /* The strips beside the notch and the home bar are part of the search too. */
+  [data-slot="dialog-content"]:has([cmdk-root]) { background: var(--popover); }
+  .picture-view { padding: 1rem; }
   [data-slot="command-list"] { max-height: none; }
   [data-slot="command-input-wrapper"] { min-height: 4rem; }
   .record-form { gap: 0; }
@@ -212,7 +248,6 @@ html, body { background: var(--background); }
   [data-slot="alert-dialog-header"], [data-slot="alert-dialog-footer"] { padding: 1rem; }
   [data-slot="alert-dialog-header"] { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; text-align: left; padding-block: 2rem; }
   [data-slot="alert-dialog-footer"] { flex-flow: row wrap; justify-content: flex-end; }
-  [data-slot="sidebar"][data-mobile] [data-slot="sidebar-header"] > ul { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }

@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {config, root} from './config.mjs'
-import {inside, rel, stamp, text, under} from './files.mjs'
+import {byName, found, inside, rel, stamp, text, under} from './files.mjs'
 import {mine} from './own.mjs'
 import {kitFiles, kitReady} from './playground.mjs'
 
@@ -24,14 +24,17 @@ function find(folder, name, depth = 4) {
 }
 
 // A model still being written has a length in its header that the file has not
-// reached yet. Leave it out until it is whole.
-function whole(file) {
-  const s = fs.statSync(file)
+// reached yet. Leave it out until it is whole. One that was whole stays so until its version changes.
+const wholes = new Map()
+function whole(file, s, version) {
   if (!s.size || path.extname(file).toLowerCase() !== '.glb') return s.size > 0
+  if (wholes.get(file) === version) return true
   if (s.size < 20) return false
   const head = Buffer.alloc(12), fd = fs.openSync(file, 'r')
   try { fs.readSync(fd, head, 0, 12, 0) } finally { fs.closeSync(fd) }
-  return head.toString('ascii', 0, 4) === 'glTF' && head.readUInt32LE(8) === s.size
+  const is = head.toString('ascii', 0, 4) === 'glTF' && head.readUInt32LE(8) === s.size
+  if (is) wholes.set(file, version)
+  return is
 }
 
 // Several pages ask within the same second; hundreds of files need one look. `last` is the
@@ -43,39 +46,42 @@ const brief = work => {
 }
 
 // folder: where the paths in the entry start.
-function readAsset(file, raw, problems, folder = path.dirname(file)) {
+function readAsset(file, raw, problems, folder = path.dirname(file), budgets = {}) {
   const where = rel(file)
   const id = text(raw?.id, 80)
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) return problems.push(where + ': id needs lowercase letters, digits and dashes')
   const one = raw.file || raw.glb || raw.image
   const list = Array.isArray(raw.files) ? raw.files : one ? [{file: one}] : []
   const files = []
+  let modifiedAt = -Infinity
   for (const [i, entry] of list.entries()) {
-    const target = under(folder, entry?.file)
+    const {file: target, stat} = found(folder, entry?.file) || {}
     if (!target) { problems.push(where + ': ' + (entry?.file || 'a file') + ' is not there'); continue }
-    if (!kindOf(target)) { problems.push(where + ': ' + entry.file + ' is not a type the hub can show'); continue }
-    if (!whole(target)) continue
-    files.push({label: text(entry.label, 40) || (list.length > 1 ? 'File ' + (i + 1) : 'File'), kind: kindOf(target), path: rel(target), local: target, version: stamp(target)})
+    if (!kindOf(target)) { problems.push(where + ': ' + entry.file + ' is not a type the Hub can show'); continue }
+    const version = stamp(target, stat)
+    if (!whole(target, stat, version)) continue
+    modifiedAt = Math.max(modifiedAt, stat.mtimeMs)
+    files.push({label: text(entry.label, 40) || (list.length > 1 ? 'File ' + (i + 1) : 'File'), kind: kindOf(target), path: rel(target), local: target, version})
   }
   if (!files.length) return
-  const picture = value => { const target = under(folder, value); return target && kindOf(target) === 'image' ? {local: target, version: stamp(target)} : null }
+  const picture = value => { const {file: target, stat} = found(folder, value) || {}; return target && kindOf(target) === 'image' ? {local: target, version: stamp(target, stat)} : null }
   const category = text(raw.category, 60) || 'Other'
-  const budget = Number(raw.budget) || Number(config().budgets[category]) || null
+  const budget = Number(raw.budget) || Number(budgets[category]) || null
   return {
     id, name: text(raw.name, 120) || id, category, description: text(raw.description, 800), folder: rel(path.dirname(files[0].local)), files, budget,
     // A sheet of renders beside a model stands in for a picture nobody made yet.
     preview: picture(raw.preview) || (files[0].kind === 'model' ? picture(path.relative(folder, path.join(path.dirname(files[0].local), 'sheet.png'))) : null), references: (Array.isArray(raw.references) ? raw.references : []).map(picture).filter(Boolean),
-    modifiedAt: Math.max(...files.map(f => fs.statSync(f.local).mtimeMs)),
+    modifiedAt,
   }
 }
 
 export const assets = brief(() => {
-  const out = new Map(), problems = []
+  const out = new Map(), problems = [], {budgets} = config()
   const take = (file, folder, said) => {
     let raw
     try { raw = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { problems.push(rel(file) + ' is not valid JSON'); return }
     for (const entry of [].concat(raw)) {
-      const asset = readAsset(file, entry, said, folder)
+      const asset = readAsset(file, entry, said, folder, budgets)
       if (!asset) continue
       if (out.has(asset.id)) problems.push(rel(file) + ': the id ' + asset.id + ' is already used in ' + out.get(asset.id).folder)
       else out.set(asset.id, asset)
@@ -86,7 +92,7 @@ export const assets = brief(() => {
   // every file is made or on another computer, so a missing file is no problem.
   const lists = config().lists && path.join(root, config().lists)
   if (lists && fs.existsSync(lists)) for (const name of fs.readdirSync(lists).filter(n => n.endsWith('.json')).sort()) take(path.join(lists, name), root, [])
-  return {list: [...out.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})), problems}
+  return {list: [...out.values()].sort((a, b) => byName(a.name, b.name)), problems}
 })
 
 // Support folders hold shared art and scripts. They are served but not listed.
@@ -100,22 +106,30 @@ export const mockups = brief(() => {
       const target = path.join(folder, entry.name)
       if (entry.isDirectory()) { if (depth && !support.has(entry.name.toLowerCase())) walk(target, depth - 1) }
       else if (/\.(html|png|jpe?g|webp)$/i.test(entry.name)) {
-        const file = path.relative(mockupFolder, target).split(path.sep).join('/')
+        const file = path.relative(mockupFolder, target).split(path.sep).join('/'), stat = fs.statSync(target)
         out.push({id: 'mockup/' + file, file, kind: /\.html$/i.test(file) ? 'html' : 'image', local: target,
-          url: '/mockup-files/' + file.split('/').map(encodeURIComponent).join('/') + '?v=' + stamp(target), modifiedAt: fs.statSync(target).mtimeMs})
+          url: '/mockup-files/' + file.split('/').map(encodeURIComponent).join('/') + '?v=' + stamp(target, stat), modifiedAt: stat.mtimeMs})
       }
     }
   }
   walk(mockupFolder, 2)
-  return out.sort((a, b) => a.file.localeCompare(b.file, undefined, {numeric: true}))
+  return out.sort((a, b) => byName(a.file, b.file))
 })
 export const mockupFile = file => under(mockupFolder, file)
 
-// A page and the styles, scripts and pictures beside it that it names.
+// A page and the styles, scripts and pictures beside it that it names. The names are read again when the page changed;
+// whether the files are there is asked every time.
+const named = new Map()
+function namesIn(file) {
+  const now = stamp(file), known = named.get(file)
+  if (known?.now === now) return known.names
+  const names = [...fs.readFileSync(file, 'utf8').matchAll(/(?:href|src)=["']([^"'#?:]+\.(?:css|m?js|png|jpe?g|webp|svg))/gi)].map(match => match[1]).filter(name => !name.startsWith('/'))
+  named.set(file, {now, names})
+  return names
+}
 function pageFiles(m) {
   if (m.kind !== 'html') return [m.local]
-  const used = [...fs.readFileSync(m.local, 'utf8').matchAll(/(?:href|src)=["']([^"'#?:]+\.(?:css|m?js|png|jpe?g|webp|svg))/gi)]
-    .map(found => found[1].startsWith('/') ? null : under(mockupFolder, path.relative(mockupFolder, path.resolve(path.dirname(m.local), found[1])))).filter(Boolean)
+  const used = namesIn(m.local).map(name => under(mockupFolder, path.relative(mockupFolder, path.resolve(path.dirname(m.local), name)))).filter(Boolean)
   return [m.local, ...new Set(used)]
 }
 

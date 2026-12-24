@@ -12,7 +12,7 @@ export const briefFolder = path.join(root, 'Planning/briefs')
 export const statuses = ['held', 'queued', 'running', 'done', 'failed', 'stopped']
 export const makers = {chatgpt: 'ChatGPT', claude: 'Claude'}
 export const efforts = ['low', 'medium', 'high', 'xhigh', 'max']
-const keys = ['title', 'agent', 'model', 'effort', 'lane', 'asset', 'status', 'priority']
+const keys = ['title', 'agent', 'model', 'effort', 'lane', 'asset', 'status', 'priority', 'made']
 const idShape = /^[a-z0-9][a-z0-9-]*$/
 const modelShape = /^[\w./:[\]-]*$/
 
@@ -31,7 +31,7 @@ export function parseBrief(id, raw) {
     // Lines the hub does not know stay in the file.
     id, body, extra, title: head.title || body.match(/^#\s+(.+)$/m)?.[1] || id.replace(/^\d+-/, '').replace(/-/g, ' '),
     agent: makers[head.agent] ? head.agent : 'claude', model: modelShape.test(head.model || '') ? head.model || '' : '', effort: efforts.includes(head.effort) ? head.effort : '',
-    lane: head.lane || '', asset: head.asset || '',
+    lane: head.lane || '', asset: head.asset || '', made: head.made || '',
     // A brief without a clear status never starts by itself.
     status: statuses.includes(head.status) ? head.status : 'held', priority: Number(head.priority) || 0,
   }
@@ -62,15 +62,19 @@ export function makeBrief(data) {
   need(body, 'Write what the agent should do')
   need(makers[data.agent], 'Choose ChatGPT or Claude')
   need(!data.effort || efforts.includes(data.effort), 'Choose an effort from the list')
-  const old = data.id && readBrief(data.id)
+  // The page gives a new brief a mark. When the answer to a save got lost and it is sent again, it is the same brief.
+  const made = /^[a-z0-9]{8}$/.test(data.made || '') ? data.made : '', twin = !data.id && made && briefs().find(b => b.made === made)
+  // It started meanwhile, so what was asked for is done.
+  if (twin && !['held', 'queued'].includes(twin.status)) return twin
+  const old = data.id ? readBrief(data.id) : twin || null
   need(!data.id || old, 'That brief is not here any more', 404)
   need(!old || old.status !== 'running', 'This brief is running. Stop it before changing it.', 409)
-  need(!old || data.revision === undefined || data.revision === briefRevision(old), 'The file of this brief changed while you had it open. Copy what you wrote, close this and open the brief again.', 409)
+  need(!old || twin || data.revision === undefined || data.revision === briefRevision(old), 'The file of this brief changed while you had it open. Copy what you wrote, close this and open the brief again.', 409)
   const top = Math.max(0, ...names().map(id => parseInt(id) || 0))
   const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48).replace(/-$/, '') || 'brief'
   const name = value => text(value, 120).replace(/[^\w./:[\]-]+/g, '-')
   return saveBrief({
     extra: old?.extra, id: old?.id || String(top + 1).padStart(3, '0') + '-' + slug, title, body, agent: data.agent, model: name(data.model), effort: data.effort || '',
-    lane: name(data.lane), asset: name(data.asset), status: data.hold ? 'held' : 'queued', priority: old?.priority || 0,
+    lane: name(data.lane), asset: name(data.asset), status: data.hold ? 'held' : 'queued', priority: old?.priority || 0, made: old?.made || made,
   })
 }

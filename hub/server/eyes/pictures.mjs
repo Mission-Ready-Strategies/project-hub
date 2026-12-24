@@ -32,12 +32,15 @@ function makeRoom() {
   }
 }
 
+// Once the room is used, what is older than everything kept needs no reading.
+export const oldest = () => { const all = [...kept().values()]; return all.reduce((sum, p) => sum + p.size, 0) > room * .95 ? Math.min(...all.map(p => p.at)) : 0 }
 export const isKept = name => kept().has(name)
 // Answers the name it is kept under, or null for something that is not a picture the hub shows.
 export function keep(data, type, at) {
   if (!endings[type]) return null
   const bytes = Buffer.from(data, 'base64'), name = createHash('sha1').update(bytes).digest('hex').slice(0, 20) + '.' + endings[type]
   const file = path.join(folder, name), had = kept().get(name)
+  if (!had && at < oldest()) return null // it would be the first to go again
   if (had && had.at >= at) return name
   if (!had) write(file, bytes)
   fs.utimesSync(file, at / 1000, at / 1000)

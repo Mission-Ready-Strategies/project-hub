@@ -20,8 +20,8 @@ export function createModelViewer(container) {
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   const ray = new THREE.Raycaster(), timer = new THREE.Timer(), scratch = new THREE.Vector3()
-  const listeners = {draw: null, turned: null}
-  let model = null, bounds = null, frame = 0, disposed = false, ticket = 0, moved = false
+  const listeners = {draw: null, turned: null, drawn: null, lost: null}
+  let model = null, bounds = null, frame = 0, disposed = false, ticket = 0, moved = false, fresh = false
   let parts = [], mixer = null, clips = [], action = null, wire = false, grid = null, outline = null, flight = null
 
   const draw = time => {
@@ -39,8 +39,16 @@ export function createModelViewer(container) {
     if (controls.update()) request()
     renderer.render(scene, camera)
     listeners.draw?.(project)
+    // The first time a new model was really on the stage, or that nothing of it was.
+    if (fresh && container.clientWidth && container.clientHeight && !renderer.getContext().isContextLost()) {
+      fresh = false
+      const {triangles, lines, points} = renderer.info.render
+      listeners.drawn?.(triangles + lines + points > 0)
+    }
   }
   const request = () => { if (!frame && !disposed) frame = requestAnimationFrame(draw) }
+  const lost = () => listeners.lost?.()
+  renderer.domElement.addEventListener('webglcontextlost', lost)
   controls.addEventListener('change', request)
   controls.addEventListener('start', () => { moved = true; flight = null; listeners.turned?.() })
   const resize = () => {
@@ -161,13 +169,14 @@ export function createModelViewer(container) {
       if (clips.length) mixer = new THREE.AnimationMixer(model)
       for (const m of materials()) m.wireframe = wire
       lastSight.clear()
+      fresh = true
       if (kept) fly(...kept, false)
       else { moved = false; look('corner', false) }
       return {triangles: Math.round(triangles), size: size.toArray(), parts: parts.map(({node, ...p}) => p), clips: clips.map((c, i) => ({id: String(i), name: c.name || 'Clip ' + (i + 1), length: c.duration}))}
     },
     look(name) { moved = name !== 'corner'; look(name) },
     getView: () => ({position: camera.position.toArray(), target: controls.target.toArray()}),
-    setView({position, target}) { moved = true; fly(new THREE.Vector3(...position), new THREE.Vector3(...target)) },
+    setView({position, target}, atOnce) { moved = true; fly(new THREE.Vector3(...position), new THREE.Vector3(...target), !atOnce) },
     // What is under a spot on the stage, given from the middle in heights.
     pick([x, y]) {
       if (!model) return null
@@ -204,12 +213,15 @@ export function createModelViewer(container) {
     canvas() { renderer.render(scene, camera); return renderer.domElement },
     dispose() {
       disposed = true
+      renderer.domElement.removeEventListener('webglcontextlost', lost)
       cancelAnimationFrame(frame)
       observer.disconnect()
       controls.dispose()
       clear()
       pmrem.dispose()
       renderer.dispose()
+      // Without this the browser keeps up to 16 of them, each with its memory.
+      renderer.forceContextLoss()
       renderer.domElement.remove()
     },
   }

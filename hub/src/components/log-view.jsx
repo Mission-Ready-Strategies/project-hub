@@ -5,7 +5,7 @@ import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/
 import {cn} from '@/lib/utils'
 
 export function FileLink({label, href}) {
-  return <a href={href} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-info hover:text-foreground"><FileText className="size-3.5" aria-hidden/>{label}</a>
+  return <a href={href} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-info hover:text-foreground"><FileText className="size-3.5" aria-hidden/>{label}</a>
 }
 
 // The end of a log. It follows new lines unless the reader has scrolled up.

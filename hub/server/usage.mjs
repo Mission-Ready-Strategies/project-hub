@@ -10,7 +10,7 @@ import {readJson} from './files.mjs'
 const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex')
 const sessions = path.join(codexHome, 'sessions')
 
-function recent(days = 7) {
+export function recent(days = 7) {
   if (!fs.existsSync(sessions)) return []
   const out = [], list = folder => { try { return fs.readdirSync(folder).sort().reverse() } catch { return [] } }
   const oldest = Date.now() - days * 864e5

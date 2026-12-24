@@ -12,6 +12,7 @@
 //   agents      runs your own scripts wrote down: () => [{id, name, who, agent, status, ...}]
 //   line        a Blender line of your own: {state(), act(body)}
 //   sounds      sounds that are not files in the sounds folder: {list(), play(id)}
+//   unkept      addresses whose answers no browser may keep, such as ['/api/sales']
 //   playground  a kit that keeps its settings another way: {ready(), files(), state(), file(path)}
 //
 // The shape each one gives back is the one of the hub's own: server/builds.mjs,

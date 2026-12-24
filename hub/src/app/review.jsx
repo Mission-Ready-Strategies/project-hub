@@ -1,22 +1,22 @@
 import {createContext, useCallback, useContext, useEffect, useRef} from 'react'
 import {toast} from 'sonner'
-import {useLive} from '@/hooks/use-live'
-import {loadNextPage} from './navigate'
+import {useReviewData} from '@/hooks/use-review-data'
 import {postJson, reviewUrl} from '@/lib/api'
+import {hubUpdated} from './go'
 
 const ReviewContext = createContext(null)
 // Assets, mockups, their notes and the hub's own name, for every page.
 export const useReview = () => useContext(ReviewContext)
 
 export function ReviewProvider({children, fallback}) {
-  const {data, error, take, refresh} = useLive('/api/review')
+  const {data, error, take, refresh} = useReviewData()
   const built = useRef()
   useEffect(() => {
     if (!data) return
     built.current ??= data.built
     if (built.current === data.built) return
-    loadNextPage()
-    toast('The hub was updated.', {id: 'updated', duration: Infinity, action: {label: 'Reload', onClick: () => location.reload()}})
+    hubUpdated()
+    toast('The Hub was updated.', {id: 'updated', duration: Infinity, action: {label: 'Reload', onClick: () => location.reload()}})
   }, [data?.built])
 
   // One change to one asset, mockup or screen.

@@ -92,7 +92,7 @@ function withFacts(a) {
   const last = Math.max(run && !run.live ? run.seen : 0, end && !working ? end.updated : 0)
   return {
     ...a, source: a.source || 'manual', status, started, who: a.who || makers[a.agent] || 'Claude', model: a.model || run?.model || '', effort: a.effort || (a.model ? '' : run?.effort) || '',
-    ended: status === 'running' ? null : a.ended || (last > (started || 0) ? last : null), seen: run?.live ? run.seen : null,
+    ended: status === 'running' ? null : a.ended || (last > (started || 0) ? last : null), seen: run?.live ? run.seen : null, finished: run ? run.finished : null, // whether it ended by itself, for one nobody ticked off
     latest: (a.latest || (run && claudeSaid(run)) || '').slice(0, 1200) || null, tail: end?.lines || null, updated: end?.updated || null,
     brief: link(a.brief && inside(a.brief)), report: link(a.report && inside(a.report)), log: link(log),
   }

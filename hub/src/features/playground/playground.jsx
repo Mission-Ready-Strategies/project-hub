@@ -5,12 +5,15 @@ import {openNotes, useReview} from '@/app/review'
 import {Button} from '@/components/ui/button'
 import {Empty, EmptyDescription, EmptyHeader, EmptyTitle} from '@/components/ui/empty'
 import {Input} from '@/components/ui/input'
-import {Menu, Notice, Segmented, Slider, Switch, Tabs, TabsContent, TabsList, Tiles} from '@/components/controls'
+import {Segmented, Slider, Switch, Tabs, TabsContent, TabsList, Tiles} from '@/components/controls'
+import {Fold} from '@/components/fold'
 import {PageState} from '@/components/page-state'
 import {useMarkup} from '@/features/review/markup'
 import {ReviewPanel} from '@/features/review/review-panel'
 import {ScreenStage} from '@/features/review/screen-stage'
+import {useFolds} from '@/hooks/use-folds'
 import {getJson} from '@/lib/api'
+import {useChanged} from './changed'
 import {shortcutTaken} from '@/lib/keys'
 
 const store = 'hub.playground', id = 'ui-playground'
@@ -25,6 +28,15 @@ function clean(value, s) {
   if (!s.screens.some(x => x.id === state.screen)) state.screen = s.screens[0].id
   if (s.backgrounds.length && !s.backgrounds.some(b => b.id === state.background)) state.background = s.backgrounds[0].id
   return state
+}
+
+// One short word for each size, so all of them fit side by side on a phone.
+function sizes(devices) {
+  const list = Object.entries(devices).map(([id, d]) => ({id, label: d.label + ', ' + d.width + ' × ' + d.height, long: Math.max(d.width, d.height), upright: d.height > d.width}))
+  const phones = list.filter(d => d.long < 1000 && !d.upright), widest = Math.max(...phones.map(d => d.long))
+  const word = d => d.long >= 1400 ? 'Computer' : d.long >= 1000 ? 'Tablet' : d.upright ? 'Upright' : phones.length > 1 && d.long < widest ? 'Small' : 'Phone'
+  const names = list.map(word)
+  return list.map((d, i) => ({id: d.id, label: names.filter(n => n === names[i]).length > 1 ? d.label : names[i]}))
 }
 
 function Labeled({label, htmlFor, children}) {
@@ -56,26 +68,59 @@ function Player({info}) {
   const background = s.backgrounds.find(b => b.id === state.background), notes = reviews[id]?.notes || []
   const api = () => frame.current?.contentWindow?.playground
   const version = versions.find(v => same(v.state, state))
+  const {changed, fresh} = useChanged(info), folds = useFolds('hub.playground.folds')
+  // `lost` is the screen the kit could not draw. `heard` is the last screen the kit itself said it shows, null until it answers.
+  const [lost, setLost] = useState(null), heard = useRef(null), speaks = useRef(false), wait = useRef(), touched = useRef(false)
+  const cannot = lost === state.screen
 
   useEffect(() => { try { localStorage.setItem(store, JSON.stringify({state, versions})) } catch {} }, [state, versions])
   // The kit tells the hub when someone taps to another screen inside it.
   useEffect(() => {
     const receive = e => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow || e.data?.source !== (s.source || 'hub-playground')) return
-      setState(now => clean({...now, ...e.data.state, device: now.device}, s))
+      heard.current = e.data.state?.screen
+      speaks.current = true
+      setLost(now => now === heard.current ? null : now)
+      // A screen that is not on the list keeps the name it had.
+      setState(now => clean({...now, ...e.data.state, device: now.device, screen: s.screens.some(x => x.id === heard.current) ? heard.current : now.screen}, s))
     }
     window.addEventListener('message', receive)
-    return () => window.removeEventListener('message', receive)
+    return () => { window.removeEventListener('message', receive); clearTimeout(wait.current) }
   }, [s])
+  useEffect(() => { if (cannot) { markup.end(); setFull(false) } }, [cannot])
+  // Somebody is at work here, so nothing may move the page to another screen any more.
+  const touch = () => { touched.current = true }
+  useEffect(() => {
+    for (const name of ['pointerdown', 'keydown']) window.addEventListener(name, touch, true)
+    return () => { for (const name of ['pointerdown', 'keydown']) window.removeEventListener(name, touch, true) }
+  }, [])
+  // Ask the kit for a screen and hear whether it came. The kit throws when a screen breaks, and says nothing when it does
+  // not know one; the picture before would then pass for this one.
+  function ask(screen, call) {
+    const kit = api(), fail = () => setLost(screen)
+    if (!kit) return
+    clearTimeout(wait.current)
+    heard.current = null
+    wait.current = setTimeout(() => { if (speaks.current && heard.current !== screen) fail() }, 1000)
+    try { Promise.resolve(call(kit)).catch(fail) } catch { fail() }
+  }
   function load() {
     const kit = api()
     setBroken(!kit)
-    if (kit) kit.restore(withBackground(latest.current))
+    if (kit) for (const name of ['pointerdown', 'keydown']) frame.current.contentWindow.addEventListener(name, touch, true)
+    ask(latest.current.screen, kit => kit.restore(withBackground(latest.current)))
     setReady(true)
   }
   const withBackground = next => { const b = s.backgrounds.find(x => x.id === next.background); return {...next, backdrop: b ? {url: b.url, color: b.color} : null} }
-  const restore = useCallback(next => { const target = clean(next, s); setState(target); api()?.restore(withBackground(target)) }, [s])
-  const change = patch => { setShown(null); const next = {...state, ...patch}; setState(next); 'background' in patch ? api()?.restore(withBackground(next)) : 'screen' in patch ? api()?.go(patch.screen) : api()?.edit(patch) }
+  const restore = useCallback(next => { const target = clean(next, s); touch(); setState(target); ask(target.screen, kit => kit.restore(withBackground(target))) }, [s])
+  const change = patch => {
+    setShown(null)
+    // Marks belong to the picture they were made on. They do not move along to another one.
+    if (markup.marks.length && ('screen' in patch || 'device' in patch)) { markup.end(); markup.begin() }
+    const next = {...state, ...patch}
+    setState(next)
+    ask(next.screen, kit => 'background' in patch ? kit.restore(withBackground(next)) : 'screen' in patch ? kit.go(patch.screen) : kit.edit(patch))
+  }
   const move = by => change({screen: s.screens[(at + by + s.screens.length) % s.screens.length].id})
 
   // A note goes back to the screen, device and numbers its writer saw.
@@ -85,7 +130,10 @@ function Player({info}) {
     if (note?.screen?.state) restore(note.screen.state)
   }, [restore])
   useEffect(() => { if (ready && location.hash) { const note = notes.find(n => n.number === Number(location.hash.slice(1))); if (note) show(note) } }, [ready])
-  const begin = () => { setShown(null); setTab('notes'); markup.begin() }
+  // Something changed since the last visit: that is the screen to look at. Finding it takes a while, so whoever began
+  // something meanwhile stays where they are and finds it under "Changed last".
+  useEffect(() => { if (fresh && ready && !location.hash && !touched.current && !markup.on) change({screen: changed[0]}) }, [fresh, ready])
+  const begin = () => { if (cannot || broken) return; touch(); setShown(null); setTab('notes'); markup.begin() }
   useEffect(() => {
     const key = e => {
       if (e.key === 'Escape') { if (markup.on) markup.end(); else if (full) setFull(false); return }
@@ -104,37 +152,44 @@ function Player({info}) {
     setTaken(false)
   }
   async function capture() {
+    if (cannot || broken) return {screen: {label: screen.label, device: device.label, state}}
     const {marks, shot} = await stage.current.capture()
     return {marks, shot, screen: {label: screen.label, device: device.label, state}}
   }
+  const screens = list => <Tiles label="Screens" layout="list" value={state.screen} onChange={v => change({screen: v})} items={list.map(x => ({id: x.id, label: x.label}))}/>
   const groups = [...new Set(s.screens.map(x => x.group || 'Screens'))]
   return <>
     <TopBar crumbs={[['Review'], ['UI playground']]}>
-      <Button variant="outline" aria-label="Full screen" className="max-sm:size-11" onClick={() => { markup.end(); setFull(true) }}><Maximize/><span className="max-lg:sr-only">Full screen</span></Button>
+      <Button variant="outline" aria-label="Full screen" disabled={cannot || broken} className="max-sm:size-11" onClick={() => { markup.end(); setFull(true) }}><Maximize/><span className="max-lg:sr-only">Full screen</span></Button>
     </TopBar>
-    <div className="hub-page flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row">
-      <div className="flex min-h-0 min-w-0 flex-col max-lg:h-(--stage-short) max-lg:shrink-0 lg:flex-1">
-        <ScreenStage ref={stage} frame={frame} src={info.url} title={screen.label + ' on ' + device.label} device={device} {...{markup, shown, full}} onLoad={load} onExit={() => setFull(false)}/>
-        {broken && <Notice className="m-2">The kit does not set window.playground, so the controls here cannot reach it. Design/ui/README.md shows the four functions it needs.</Notice>}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label="Previous screen" onClick={() => move(-1)}><ChevronLeft/></Button>
-            <span className="min-w-0 truncate text-sm font-medium">{screen.label}</span>
-            <Button variant="ghost" size="icon" aria-label="Next screen" onClick={() => move(1)}><ChevronRight/></Button>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden">{device.width} × {device.height}</span>
-            {!markup.on && <Button variant="outline" size="sm" className="max-sm:h-11" onClick={begin}><PencilRuler/>Mark it up</Button>}
-          </div>
-        </div>
+    <div className="hub-page relative flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row">
+      <h1 className="sr-only">UI playground</h1>
+      {/* On a phone the stage is as tall as the screen on it, so the controls follow right under it. */}
+      <div className="flex min-h-0 min-w-0 flex-col max-lg:shrink-0 lg:flex-1">
+      <div className="relative flex min-h-0 flex-col max-lg:h-(--screen-room) lg:flex-1" style={{'--screen-room': `calc(min(60dvh, 100vw * ${device.height / device.width}) + ${markup.on ? '5rem' : '0px'})`}}>
+        <div className="contents" inert={cannot || broken}><ScreenStage ref={stage} frame={frame} src={info.url} title={screen.label + ' on ' + device.label} device={device} {...{markup, shown, full}} onLoad={load} onExit={() => setFull(false)}/></div>
+        {(cannot || broken) && <div role="alert" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-stage p-6 text-center">
+          <p className="font-medium">{broken ? 'The screens could not load' : 'This screen cannot be drawn'}</p>
+          <Button variant="outline" className="max-sm:h-11 dark:bg-background" onClick={() => { setLost(null); frame.current.contentWindow.location.reload() }}><RotateCcw/>Try again</Button>
+        </div>}
       </div>
-      <Tabs value={tab} onValueChange={setTab} className="min-h-0 shrink-0 border-t lg:w-88 lg:border-t-0 lg:border-l">
-        <div className="border-b p-3"><TabsList full label="Playground" items={[{id: 'screen', label: 'Screen'}, {id: 'state', label: 'State'}, {id: 'versions', label: 'Versions'}, {id: 'notes', label: 'Notes', count: openNotes(reviews[id]).length || null}]}/></div>
+        {!broken && <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t px-2 py-1.5">
+          <Segmented full label="Size" className="sm:w-auto sm:min-w-90" value={state.device} onChange={v => change({device: v})} items={sizes(s.devices)}/>
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <Button variant="ghost" size="icon" className="max-sm:size-11" aria-label="Previous screen" onClick={() => move(-1)}><ChevronLeft/></Button>
+            <span className="min-w-0 max-sm:flex-1 max-sm:text-center"><span className="block truncate text-sm leading-tight font-medium">{screen.label}</span>
+              <span className="block text-xs text-muted-foreground tabular-nums">{at + 1} of {s.screens.length}</span></span>
+            <Button variant="ghost" size="icon" className="max-sm:size-11" aria-label="Next screen" onClick={() => move(1)}><ChevronRight/></Button>
+          </div>
+          {!markup.on && !cannot && <Button variant="outline" size="sm" className="max-sm:h-11" onClick={begin}><PencilRuler/>Mark it up</Button>}
+        </div>}
+      </div>
+      <Tabs value={broken ? 'notes' : tab} onValueChange={setTab} className="min-h-0 shrink-0 border-t lg:w-88 lg:border-t-0 lg:border-l">
+        {!broken && <div className="border-b p-3"><TabsList full label="Playground" items={[{id: 'screen', label: 'Screens'}, {id: 'state', label: 'Numbers'}, {id: 'versions', label: 'Versions'}, {id: 'notes', label: 'Notes', count: openNotes(reviews[id]).length || null}]}/></div>}
         <TabsContent value="screen" className="space-y-5 p-4 lg:overflow-y-auto">
-          <Labeled label="Device" htmlFor="device"><Menu id="device" className="w-full" label="Device" value={state.device} onChange={v => change({device: v})}
-            items={Object.entries(s.devices).map(([key, d]) => [key, d.label + ', ' + d.width + ' × ' + d.height])}/></Labeled>
-          {groups.map(group => <section key={group}><h2 className="mb-1.5 text-sm font-medium">{group}</h2>
-            <Tiles label={group} layout="list" value={state.screen} onChange={v => change({screen: v})} items={s.screens.filter(x => (x.group || 'Screens') === group).map(x => ({id: x.id, label: x.label}))}/></section>)}
+          {changed.length > 0 && <section><h2 className="mb-1.5 text-sm font-medium">Changed last</h2>{screens(changed.map(x => s.screens.find(y => y.id === x)).filter(Boolean))}</section>}
+          <div>{groups.map(group => { const list = s.screens.filter(x => (x.group || 'Screens') === group), here = list.includes(screen)
+            return <Fold key={group} as="h2" folds={folds} id={group} start={here} title={group} count={list.length}><div className="py-2">{screens(list)}</div></Fold> })}</div>
           {s.backgrounds.length > 1 && <section><h2 className="mb-1.5 text-sm font-medium">Background</h2>
             <Tiles label="Background" value={state.background} onChange={v => change({background: v})} items={s.backgrounds.map(b => ({id: b.id, label: b.label, image: b.url,
               preview: b.url ? undefined : <span className="h-16 w-full rounded-md border" style={{background: b.color}}/>}))}/>
@@ -143,7 +198,7 @@ function Player({info}) {
         <TabsContent value="state" className="space-y-4 p-4 lg:overflow-y-auto">
           {s.controls.map(c => <Control key={c.id} control={c} value={state[c.id]} set={v => change({[c.id]: v})}/>)}
           {s.events.length > 0 && <section><h2 className="mb-1.5 text-sm font-medium">Make it happen</h2>
-            <div className="flex flex-wrap gap-2">{s.events.map(e => <Button key={e.id} variant="outline" size="sm" className="max-sm:h-11" onClick={() => api()?.activate(e.id)}>{e.label}</Button>)}</div></section>}
+            <div className="flex flex-wrap gap-2">{s.events.map(e => <Button key={e.id} variant="outline" size="sm" className="max-sm:h-11" onClick={() => { try { api()?.activate(e.id) } catch {} }}>{e.label}</Button>)}</div></section>}
           <Button variant="ghost" size="sm" className="-ml-2.5 max-sm:h-11" onClick={() => { setShown(null); restore({...s.defaults, device: state.device, screen: state.screen, background: state.background}) }}><RotateCcw/>Reset the numbers</Button>
         </TabsContent>
         <TabsContent value="versions" className="space-y-4 p-4 lg:overflow-y-auto">
@@ -157,7 +212,7 @@ function Player({info}) {
             : <p className="text-sm text-muted-foreground">Versions stay in this browser, so you can go back and compare.</p>}
           {version && <Button variant="ghost" size="sm" className="-ml-2.5 max-sm:h-11" onClick={() => setVersions(versions.filter(v => v !== version))}>Remove "{version.name}"</Button>}
         </TabsContent>
-        <TabsContent value="notes" className="flex flex-col"><ReviewPanel id={id} name="UI playground" markup={{...markup, begin}} shown={shown} onShow={show} capture={capture} className="flex-1"/></TabsContent>
+        <TabsContent value="notes" className="flex flex-col"><ReviewPanel id={id} name="UI playground" markup={cannot || broken ? undefined : {...markup, begin}} shown={shown} onShow={show} capture={capture} wait={cannot || broken} className="flex-1"/></TabsContent>
       </Tabs>
     </div>
   </>
@@ -170,8 +225,8 @@ export function Playground() {
   return <>
     <TopBar crumbs={[['Review'], ['UI playground']]}/>
     <PageState data={info} error={error} label="the UI playground">
-      <Empty className="flex-1"><EmptyHeader><EmptyTitle>No kit yet</EmptyTitle>
-        <EmptyDescription>Put your interface in Design/ui as index.html, with a settings.json that names its screens, devices and numbers.</EmptyDescription></EmptyHeader></Empty>
+      <Empty className="flex-1"><EmptyHeader><EmptyTitle>No screens yet</EmptyTitle>
+      <EmptyDescription>Put your interface in Design/ui as index.html, with a settings.json that names its screens, devices and numbers.</EmptyDescription></EmptyHeader></Empty>
     </PageState>
   </>
 }

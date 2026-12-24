@@ -47,22 +47,44 @@ export function readJson(file, fallback) {
 
 // A file inside a folder, with links resolved, or null. Hidden folders and
 // installed packages are never served.
-export function under(folder, file) {
+export const under = (folder, file) => found(folder, file)?.file || null
+// The same with what the disk says about it, so nobody has to ask the disk again.
+export function found(folder, file) {
   if (typeof file !== 'string' || !file || file.includes('\0')) return null
   const target = path.resolve(folder, file)
   const within = (base, value) => value.startsWith(base + path.sep)
   if (!within(folder, target)) return null
   if (path.relative(folder, target).split(path.sep).some(part => part.startsWith('.') || part === 'node_modules')) return null
-  let real
-  try { real = fs.realpathSync(target) } catch { return null }
-  return within(fs.realpathSync(folder), real) && fs.statSync(real).isFile() ? real : null
+  try {
+    let stat = fs.lstatSync(target, {throwIfNoEntry: false}), real
+    if (!stat) return null
+    if (stat.isSymbolicLink()) { real = fs.realpathSync(target); stat = fs.statSync(real) }
+    else real = path.join(realFolder(path.dirname(target)), path.basename(target))
+    return within(realFolder(folder), real) && stat.isFile() ? {file: real, stat} : null
+  } catch { return null }
+}
+// Resolving a link asks the disk about every folder on the way. Thousands of files in
+// few folders are checked together, so a folder's answer counts for one second.
+const folders = new Map()
+let foldersAt = 0
+function realFolder(folder) {
+  if (Date.now() - foldersAt > 1000) { folders.clear(); foldersAt = Date.now() }
+  let real = folders.get(folder)
+  if (real) return real
+  // The folder above has been asked about already, so this is one question and not one for every folder on the way.
+  const above = path.dirname(folder)
+  real = above === folder ? folder : fs.lstatSync(folder).isSymbolicLink() ? fs.realpathSync(folder) : path.join(realFolder(above), path.basename(folder))
+  folders.set(folder, real)
+  return real
 }
 export const inside = file => under(root, file)
 
-export function stamp(file) {
-  const s = fs.statSync(file)
+export function stamp(file, s = fs.statSync(file)) {
   return [s.ino, s.size, s.mtimeMs].map(n => Math.round(n).toString(36)).join('-')
 }
+// Names in the order people expect, "2" before "10". One collator for a whole list: making one for every comparison takes longer than reading the files.
+const collator = new Intl.Collator(undefined, {numeric: true})
+export const byName = (a, b) => collator.compare(a, b)
 export const rel = file => path.relative(root, file).split(path.sep).join('/')
 
 export const alive = pid => {
@@ -73,3 +95,32 @@ export const alive = pid => {
 // A pid from before the computer started belongs to another program now. An
 // agent's sandbox can refuse this question; then every pid counts as current.
 export const booted = (() => { try { return Date.now() - os.uptime() * 1000 } catch { return 0 } })()
+
+// What changed between two answers, so a page that asks every few seconds gets the changes only.
+// A patch: `set` new values, `drop` names that are gone, `in` patches further down, by name or place;
+// `from` says where each entry of a list stood before, -1 when it is new. null: nothing changed.
+const plain = v => v !== null && typeof v === 'object'
+const keyOf = v => plain(v) && !Array.isArray(v) && (typeof v.id === 'string' || typeof v.id === 'number') ? v.id : undefined
+export function difference(old, now) {
+  if (!plain(old) || !plain(now) || Array.isArray(old) !== Array.isArray(now)) return old === now ? null : {is: now}
+  const set = {}, deep = {}, out = {}
+  const look = (name, had, was, is) => {
+    if (!had) { set[name] = is; return }
+    const patch = difference(was, is)
+    if (patch) { if ('is' in patch) set[name] = patch.is; else deep[name] = patch }
+  }
+  if (Array.isArray(now)) {
+    const places = new Map()
+    old.forEach((v, i) => { const key = keyOf(v); if (key !== undefined && !places.has(key)) places.set(key, i) })
+    const from = now.map((v, i) => { const key = keyOf(v); return key === undefined ? i < old.length && keyOf(old[i]) === undefined ? i : -1 : places.get(key) ?? -1 })
+    from.forEach((at, i) => look(i, at >= 0, old[at], now[i]))
+    if (old.length !== now.length || from.some((at, i) => at !== i)) out.from = from
+  } else {
+    for (const name of Object.keys(now)) look(name, Object.hasOwn(old, name), old[name], now[name])
+    const gone = Object.keys(old).filter(name => !Object.hasOwn(now, name))
+    if (gone.length) out.drop = gone
+  }
+  if (Object.keys(set).length) out.set = set
+  if (Object.keys(deep).length) out.in = deep
+  return Object.keys(out).length ? out : null
+}

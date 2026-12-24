@@ -3,7 +3,7 @@ import {Check} from 'lucide-react'
 import {Toggle} from '@/components/ui/toggle'
 import {Tooltip, TooltipTrigger, TooltipContent} from '@/components/ui/tooltip'
 import {cn} from '@/lib/utils'
-import {StatusMark, reviewStatuses} from '@/components/status-mark'
+import {StatusMark} from '@/components/status-mark'
 
 export function ToggleButton({icon: Icon, label, children, className, pressed, ...props}) {
   const control = <Toggle data-slot="toggle-button" size="sm" variant="outline" pressed={pressed} aria-label={label}
@@ -43,7 +43,7 @@ export function Tiles({label, items, value, onChange, disabled, layout='grid', c
             {!list && (item.image || item.preview ? active && <span className="absolute top-1.5 right-1.5 rounded-md bg-selected p-0.5">{check}</span> : check)}<span className={list ? 'truncate' : undefined}>{item.label}
               {item.detail && <span className="block truncate text-muted-foreground">{item.detail}</span>}
             </span>
-            {item.status && <StatusMark iconOnly value={item.status} list={reviewStatuses}/>}
+            {item.status && <StatusMark iconOnly value={item.status}/>}
           </span>
           {list && check}
         </>}

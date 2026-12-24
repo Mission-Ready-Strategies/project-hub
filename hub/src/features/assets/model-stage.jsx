@@ -1,6 +1,5 @@
 import {useEffect, useImperativeHandle, useRef, useState} from 'react'
-import {shortcutTaken} from '@/lib/keys'
-import {Eye, EyeOff, Grid3x3, History, ListTree, Pause, PencilRuler, Play, Rotate3d, Triangle, View} from 'lucide-react'
+import {Eye, EyeOff, Grid3x3, History, ListTree, Pause, Play, Rotate3d, Triangle, View} from 'lucide-react'
 import {useReview} from '@/app/review'
 import {Button} from '@/components/ui/button'
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
@@ -8,7 +7,10 @@ import {Spinner} from '@/components/ui/spinner'
 import {Count, Menu, NoteFlag, Tool, ViewerToolbar} from '@/components/controls'
 import {MarkLayer, anchor, spaces, withMarks} from '@/features/review/marks'
 import {MarkupBar} from '@/features/review/markup'
+import {whyNot} from '@/features/review/seen'
+import {NotHere} from './media-stage'
 import {createModelViewer, viewNames} from './model-viewer'
+import {shortcutTaken} from '@/lib/keys'
 
 
 function Parts({parts, hidden, setHidden, viewer}) {
@@ -29,10 +31,11 @@ function Parts({parts, hidden, setHidden, viewer}) {
   </section>
 }
 
-// The 3D stage. `ref` gives the review panel what it needs: capture and show.
-export function ModelStage({ref, file, before, notes, shown, onShow, markup, onInfo, name}) {
+// The 3D stage. `ref` gives the review panel what it needs: capture and show. `report` hears which model was really
+// drawn, or why none was: the picture that stands here while it loads does not count.
+export function ModelStage({ref, file, poster, before, notes, shown, onShow, markup, onInfo, name, report, lead}) {
   const box = useRef(), viewer = useRef(), flags = useRef(new Map())
-  const [state, setState] = useState({loading: true}), [turned, setTurned] = useState(false)
+  const [state, setState] = useState({loading: true}), [round, setRound] = useState(0), current = useRef(''), wanted = useRef(''), [turned, setTurned] = useState(false)
   const [panel, setPanel] = useState(false), [hidden, setHidden] = useState(() => new Set())
   const {unit} = useReview()
   const [wire, setWire] = useState(false), [grid, setGrid] = useState(false), [cell, setCell] = useState(null)
@@ -41,8 +44,13 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
   const anchored = notes.filter(n => n.pin && n.state === 'Open' || n.pin && n.number === shown?.number)
 
   useEffect(() => {
-    const v = createModelViewer(box.current)
+    let v
+    // Only so many 3D views fit on a phone, and some browsers have none.
+    try { v = createModelViewer(box.current) } catch { return }
     viewer.current = v
+    const failed = words => { setState({error: {words, again: true}}); report(wanted.current, words) }
+    v.listeners.drawn = something => { if (current.current) something ? report(current.current) : failed('Nothing of this model can be seen.') }
+    v.listeners.lost = () => failed('The 3D view stopped.')
     v.listeners.turned = () => setTurned(true)
     v.listeners.draw = project => {
       for (const [element, point] of flags.current) {
@@ -53,31 +61,55 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
       }
     }
     return () => { v.dispose(); viewer.current = null }
-  }, [])
+  }, [round])
   useEffect(() => {
     setState(s => ({...s, loading: true, error: null}))
     setHidden(new Set())
     setPlaying(false)
-    viewer.current.load(url, {keepView: !!state.info})
+    current.current = ''
+    wanted.current = url
+    const failed = trouble => { setState({error: trouble}); report(url, trouble.words) }
+    if (!viewer.current) return failed({words: 'This device cannot show the model in 3D right now.', again: true})
+    const mine = viewer.current
+    let left = false
+    mine.load(url, {keepView: !!state.info})
       .then(next => {
-        if (!next) return
+        if (!next || left) return
+        if (!next.triangles) return failed({words: `This model is empty. ${lead} has to export it again.`})
+        current.current = url
         setState({info: next})
         setClip('0')
         if (!old) onInfo(next)
-        if (grid) setCell(viewer.current.setGrid(true))
+        if (grid) setCell(mine.setGrid(true))
       })
-      .catch(e => setState({error: /DRACO/i.test(e.message) ? 'This model is Draco compressed, which the hub does not read. Export it without compression, or with meshopt.' : 'This model could not be read. ' + e.message}))
-  }, [url])
-  useEffect(() => { if (info) viewer.current.setHidden(hidden) }, [hidden, info])
-  useEffect(() => { viewer.current.setWireframe(wire) }, [wire])
-  useEffect(() => { setCell(viewer.current.setGrid(grid)) }, [grid])
-  useEffect(() => { if (info?.clips.length) viewer.current.play(Number(clip), playing) }, [clip, playing, info])
-  useEffect(() => { viewer.current.hold(markup.on); if (markup.on) { setPlaying(false); setOld(false); onShow(null) } }, [markup.on])
+      .catch(async e => {
+        const trouble = await whyNot(url, 'model', lead)
+        if (left) return
+        console.warn(e)
+        // The one before is only for comparing.
+        if (old) setOld(false)
+        else failed(trouble)
+      })
+    return () => { left = true }
+  }, [url, round])
+  useEffect(() => { if (info) viewer.current?.setHidden(hidden) }, [hidden, info])
+  useEffect(() => { viewer.current?.setWireframe(wire) }, [wire, round])
+  useEffect(() => { setCell(viewer.current?.setGrid(grid)) }, [grid])
+  useEffect(() => { if (info?.clips.length) viewer.current?.play(Number(clip), playing) }, [clip, playing, info])
+  useEffect(() => {
+    if (markup.on) {
+      setPlaying(false); setOld(false); onShow(null)
+      // Marks only fit the side they were drawn from.
+      if (markup.view) viewer.current?.setView(markup.view, true)
+      else markup.setView(viewer.current?.getView())
+    }
+    viewer.current?.hold(markup.on)
+  }, [markup.on])
   // Going to a note takes the view its writer had.
   useEffect(() => {
     if (!shown) return
     setTurned(false)
-    if (shown.view) viewer.current.setView(shown.view)
+    if (shown.view) viewer.current?.setView(shown.view)
   }, [shown])
   useEffect(() => {
     const key = e => {
@@ -97,6 +129,7 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
 
   useImperativeHandle(ref, () => ({
     capture() {
+      if (!viewer.current || !info) return {}
       const v = viewer.current, {marks} = markup, canvas = v.canvas()
       const hits = marks.map(m => v.pick(anchor(m)))
       const pin = hits.find(Boolean)
@@ -114,8 +147,9 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
     {(markup.on || marks.length > 0) && <MarkLayer marks={marks} space={spaces.view} tool={markup.on ? markup.tool : null} onAdd={markup.add}/>}
     {!markup.on && !old && anchored.map(n => <NoteFlag key={n.number} number={n.number} active={shown?.number === n.number} label={'Note ' + n.number + ': ' + n.text}
       place={element => { if (!element) return; flags.current.set(element, n.pin.point); viewer.current?.redraw(); return () => flags.current.delete(element) }} onClick={() => onShow(shown?.number === n.number ? null : n)}/>)}
-    {state.loading && <div className="absolute inset-0 grid place-items-center"><Spinner className="size-6"/></div>}
-    {state.error && <div role="alert" className="absolute inset-x-3 top-3 rounded-md border bg-background p-3 text-sm">{state.error}</div>}
+    {/* Its picture is there at once; the model that can be turned takes its place. */}
+    {state.loading && (poster && !state.info ? <><img src={poster} alt="" className="absolute inset-0 size-full object-contain"/><Spinner className="absolute right-3 bottom-3 size-5"/></> : <div className="absolute inset-0 grid place-items-center"><Spinner className="size-6"/></div>)}
+    {state.error && <div className="absolute inset-0 grid place-items-center bg-stage p-4"><NotHere trouble={state.error} retry={() => setRound(n => n + 1)}/></div>}
     {old && <p className="absolute top-3 left-1/2 -translate-x-1/2 rounded-md border bg-background px-3 py-1.5 text-sm shadow-md">The version that was sent back</p>}
     {panel && info && !markup.on && <Parts {...{parts: info.parts, hidden, setHidden, viewer}}/>}
     {info?.clips.length > 0 && !markup.on && <div className="absolute top-2 right-2 flex max-w-[60%] items-center gap-1 rounded-md border bg-background p-1 shadow-md">
@@ -123,7 +157,6 @@ export function ModelStage({ref, file, before, notes, shown, onShow, markup, onI
       {info.clips.length > 1 ? <Menu label="Animation" value={clip} onChange={setClip} items={info.clips.map(c => [c.id, c.name])}/> : <span className="truncate pr-2 text-xs">{info.clips[0].name}</span>}
     </div>}
     {markup.on ? <MarkupBar markup={markup} className="bottom-3"/> : info && <ViewerToolbar label="View" className="bottom-3">
-      <Tool label="Mark it up (M)" icon={PencilRuler} onClick={markup.begin}/>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="Look from" title="Look from" className="text-muted-foreground max-sm:size-11"><View/></Button></DropdownMenuTrigger>
         <DropdownMenuContent side="top">{Object.entries(viewNames).map(([id, label]) => <DropdownMenuItem key={id} onSelect={() => { setTurned(true); viewer.current.look(id) }}>{label}</DropdownMenuItem>)}</DropdownMenuContent>

@@ -1,37 +1,45 @@
-// The Agent eyes page. The page asks every few seconds and each time is one look, so nothing is watched while no page is open.
+// The Agent eyes page: the pictures agents of this project look at. A worker reads them; this hands it the questions.
 import fs from 'node:fs'
 import path from 'node:path'
+import {Worker} from 'node:worker_threads'
 import {mockups} from '../catalog.mjs'
 import {root} from '../config.mjs'
 import {HubError, need} from '../files.mjs'
+import {mine} from '../own.mjs'
 import {pictureFile} from './pictures.mjs'
-import {hours, look, seen, sessionName} from './watch.mjs'
 
-const shown = 120, patience = 1500, gone = 10e3
-let asked = 0, looking = null, trouble = null
-
-const toolName = name => String(name || '').replace(/^mcp__.+?__/, '').replaceAll('_', ' ')
-export async function eyes(query) {
-  asked = Date.now()
-  looking ||= look(() => Date.now() - asked < gone).catch(e => { console.error(e); trouble = e.message }).finally(() => { looking = null })
-  // The first look can take a while. The page shows what there is by then, and the rest the next time it asks.
-  await Promise.race([looking, new Promise(done => setTimeout(done, patience))])
-  if (trouble) {
-    const said = trouble
-    trouble = null
-    throw new HubError(500, 'The pictures could not be read: ' + said)
+let worker = null, n = 0, rest = null
+const open = new Map()
+function end(why) {
+  worker?.terminate()
+  worker = null
+  for (const {no} of open.values()) no(new HubError(500, why))
+  open.clear()
+}
+function ask(what, ask) {
+  if (!worker) {
+    worker = new Worker(new URL('./worker.mjs', import.meta.url))
+    worker.unref()
+    worker.on('message', ({n, value, error}) => { const call = open.get(n); open.delete(n); if (error) call?.no(new HubError(500, error)); else call?.yes(value) })
+    worker.on('error', e => { console.error(e); end('The pictures could not be read: ' + e.message) })
   }
-  const all = seen(), session = query.get('session'), agent = query.get('agent')
-  const inSession = all.filter(e => !session || e.session === session), found = inSession.filter(e => !agent || e.agent === agent)
-  const names = new Map([...new Set(all.map(e => e.session))].map(id => [id, sessionName(id)]))
-  return {hours, reading: !!looking, total: found.length, sessions: [...names].map(([id, name]) => ({id, name})), agents: [...new Set(inSession.map(e => e.agent))].sort((a, b) => a.localeCompare(b)),
-    list: found.slice(0, shown).map(({tool, label, ...e}) => ({...e, session: names.get(e.session), what: [toolName(tool), label].filter(Boolean).join(': '), url: '/eyes-files/' + e.image}))}
+  // Nobody looks for five minutes: what it remembers makes room.
+  clearTimeout(rest)
+  rest = setTimeout(() => end('The page was closed'), 3e5).unref()
+  return new Promise((yes, no) => { open.set(++n, {yes, no}); worker.postMessage({n, what, ask}) })
 }
 
+// What the project calls its agents, so a picture has the name everybody knows.
+function names() {
+  const all = mine.agents(), by = key => Object.fromEntries(all.filter(a => a[key]).map(a => [a[key], a.name]))
+  return {runs: by('run'), threads: by('thread'), ids: by('id')}
+}
+export const eyes = query => ask('eyes', {session: query.get('session'), agent: query.get('agent'), names: names()})
+
 // Copies a picture into the mockups, where it can be drawn on.
-export function eyesAct({action, id}) {
+export async function eyesAct({action, id}) {
   need(action === 'mark up', 'Unknown action')
-  const event = seen().find(e => e.id === id), from = event && pictureFile(event.image)
+  const event = await ask('find', {id}), from = event && pictureFile(event.image)
   need(from, 'That picture is not there any more', 404)
   need(!from.endsWith('.gif'), 'Only a still picture can be marked up')
   const agent = event.agent.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/^-|-$/g, '') || 'agent'

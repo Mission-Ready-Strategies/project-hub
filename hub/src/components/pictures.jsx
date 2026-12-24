@@ -3,10 +3,11 @@ import {ChevronLeft, ChevronRight, PencilRuler} from 'lucide-react'
 import {toast} from 'sonner'
 import {Button} from '@/components/ui/button'
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/components/ui/dialog'
+import {go as open} from '@/app/go'
 import {ZoomBar, ZoomPicture, useZoom, zoomKey} from './zoom-picture'
 
 export function PictureTile({picture: p, detail, open}) {
-  return <Button variant="ghost" className="flex h-auto w-full flex-col items-stretch gap-2 p-1.5 text-left font-normal whitespace-normal" onClick={open}>
+  return <Button variant="ghost" className="flex h-auto w-full flex-col items-stretch gap-2 p-0 text-left font-normal whitespace-normal hover:bg-transparent dark:hover:bg-transparent" onClick={open}>
     <span className="grid aspect-video place-items-center overflow-hidden rounded-md bg-stage"><img src={p.url} alt="" loading="lazy" decoding="async" className="size-full object-contain"/></span>
     <span className="text-sm font-medium wrap-anywhere">{p.name}</span><span className="line-clamp-3 text-xs text-muted-foreground wrap-anywhere">{detail}</span>
   </Button>
@@ -32,7 +33,7 @@ export function PictureViewer({list, at, setAt, detail, markUp, lost, children})
   const go = step => setAt((at + step + list.length) % list.length)
   async function send() {
     setBusy(true)
-    try { location.assign((await markUp(shown)).url) } catch (e) { toast.error(e.message); setBusy(false) }
+    try { open((await markUp(shown)).url) } catch (e) { toast.error(e.message); setBusy(false) }
   }
   return <Dialog open={!!shown} onOpenChange={open => { if (!open) setAt(-1) }}>
     {shown && <DialogContent className="h-dvh max-h-dvh w-screen max-w-none p-0 sm:max-w-none"
@@ -49,7 +50,7 @@ export function PictureViewer({list, at, setAt, detail, markUp, lost, children})
           <Button variant="outline" onClick={() => go(-1)}><ChevronLeft/>Previous</Button><Button variant="outline" onClick={() => go(1)}>Next<ChevronRight/></Button>
           <span className="mr-auto"/>
           {children?.(shown)}
-          {!shown.url.endsWith('.gif') && <Button disabled={busy} onClick={send}><PencilRuler/>Mark it up</Button>}
+          {!shown.url.endsWith('.gif') && <Button disabled={busy} onClick={send}><PencilRuler/>Draw on it</Button>}
         </div>
       </div>
     </DialogContent>}

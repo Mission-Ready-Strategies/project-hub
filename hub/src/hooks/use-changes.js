@@ -1,5 +1,6 @@
 import {useRef, useState} from 'react'
 import {toast} from 'sonner'
+import {silence} from '@/lib/api'
 
 // A row that moved or went away takes the keyboard's place with it, so it is put back by name: the first of these that shows.
 // A menu that is still fading out drops the focus once more, so it is checked again after that.
@@ -29,7 +30,7 @@ export function useChanges(live, spare, revisionOf = data => data.revision) {
     return next
   }
   // For a button: it says the reason, and resolves to null.
-  const change = (...given) => save(...given).catch(e => { toast.error(e.message); return null })
+  const change = (...given) => save(...given).catch(e => { toast.error(e.message === silence ? 'Not saved. ' + silence : e.message); return null })
   // `listOf` finds the row's list in the answer, to say where it stands now.
   const move = (target, listOf) => async (item, before, from) => {
     const next = await change({action: 'move', before, ...target(item)})

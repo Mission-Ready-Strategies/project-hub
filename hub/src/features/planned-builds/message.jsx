@@ -9,6 +9,7 @@ import {RowAction, RowMenu} from '@/components/row-menu'
 import {LineDialog} from './dialogs'
 import {plural} from '@/lib/format'
 import {Aside, Tag} from './items'
+import {partsOf} from './post'
 import {isPlanned, sections} from './words'
 
 // Bold headings and bullets, the way a chat app such as Discord shows them. Everything else is plain text.
@@ -62,10 +63,9 @@ function Lines({build, page, live}) {
 
 // What to post when it goes to testers and when it goes to everyone. Copying is all the hub does with it.
 export function Message({build, page, on}) {
-  const {text} = build.messages[on], live = on === 'live', posted = !!build[on], limit = page.data.messageLimit, over = text.length > limit, lines = text.split('\n').filter(l => l.startsWith('- ')).length, title = live ? 'Public message' : 'Message for testers'
-  return <Fold folds={page.folds} id={`${build.id}-message-${on}`} title={title} className="mt-5" facts={[lines ? plural(lines, 'line') + (posted ? '' : ' ready') : 'nothing in it yet', over && 'too long for one message']}>
-    {text ? <ToCopy text={text} name={`the ${title.toLowerCase()} of ${build.name}`} note={`${text.length.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} characters`}><Posted text={text}/></ToCopy> : <Nothing>{posted ? 'No message was kept for this.' : 'Nothing in it yet. A line joins once its item is in the build.'}</Nothing>}
-    {over && <Aside>It is too long for one message. Shorten it, or post it in two parts.</Aside>}
+  const {text} = build.messages[on], live = on === 'live', posted = !!build[on], limit = page.data.messageLimit, parts = partsOf(text, limit), lines = text.split('\n').filter(l => l.startsWith('- ')).length, title = live ? 'Public message' : 'Message for testers'
+  return <Fold folds={page.folds} id={`${build.id}-message-${on}`} title={title} className="mt-5" facts={[lines ? plural(lines, 'line') + (posted ? '' : ' ready') : 'nothing in it yet', parts.length > 1 && 'in ' + parts.length + ' messages']}>
+    {text ? parts.map((part, i) => <ToCopy key={i} text={part} name={(parts.length > 1 ? `part ${i + 1} of ` : '') + `the ${title.toLowerCase()} of ${build.name}`} note={(parts.length > 1 ? `Part ${i + 1} of ${parts.length}, ` : '') + `${part.length.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} characters`}><Posted text={part}/></ToCopy>) : <Nothing>{posted ? 'No message was kept for this.' : 'Nothing in it yet. A line joins once its item is in the build.'}</Nothing>}
     {!posted && <Lines build={build} page={page} live={live}/>}
   </Fold>
 }

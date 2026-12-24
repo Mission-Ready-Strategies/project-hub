@@ -24,12 +24,16 @@ function Picture({src, alt, title}) {
   </span>
 }
 
-// Keep each column name beside its value when narrow tables stack.
+// A number, with at most a sign before it and a unit after it.
+const figure = /^[-+~<>$]*\d[\d.,]*\s?(%|¢|x|k|m|s|h|min)?$/i
+// Keep each column name beside its value when narrow tables stack, and set columns of figures as figures.
 const tableLabels = () => function visit(node) {
   if (node.type === 'table') {
     const text = n => n.value ?? n.children?.map(text).join('') ?? ''
-    const labels = node.children[0].children.map(text)
-    for (const row of node.children.slice(1)) row.children.forEach((cell, i) => { cell.data = {hProperties: {'data-label': labels[i]}} })
+    const [head, ...rows] = node.children, labels = head.children.map(text), said = i => rows.map(r => text(r.children[i] || {}).trim()).filter(Boolean)
+    const figures = labels.map((_, i) => i > 0 && said(i).length > 0 && said(i).every(t => figure.test(t)))
+    head.children.forEach((cell, i) => { cell.data = {hProperties: {'data-numeric': figures[i] || undefined}} })
+    for (const row of rows) row.children.forEach((cell, i) => { cell.data = {hProperties: {'data-label': labels[i], 'data-numeric': figures[i] || undefined}} })
   }
   node.children?.forEach(visit)
 }
@@ -47,9 +51,9 @@ const parts = {
   hr: () => <hr className="my-8"/>,
   code: ({node, className, ...p}) => <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-sm" {...p}/>,
   pre: p => <pre className="my-4 overflow-x-auto rounded-md border bg-muted p-4 font-mono text-sm leading-relaxed [&_code]:bg-transparent [&_code]:p-0" {...plain(p)}/>,
-  table: p => <div className="hub-rows my-6 rounded-md border text-sm"><Table {...plain(p)}/></div>,
+  table: p => <div className="my-6 leading-normal"><Table {...plain(p)}/></div>,
   thead: p => <TableHeader {...plain(p)}/>, tbody: p => <TableBody {...plain(p)}/>, tr: p => <TableRow {...plain(p)}/>,
-  th: p => <TableHead className="whitespace-normal" {...plain(p)}/>, td: p => <TableCell className="align-top whitespace-normal" {...plain(p)}/>,
+  th: p => <TableHead className="whitespace-normal" {...plain(p)}/>, td: p => <TableCell {...plain(p)}/>,
   a: ({href, children}) => link(href) ? <a href={link(href)} className="text-info hover:text-foreground">{children}</a> : <span>{children}</span>,
   img: Picture,
 }

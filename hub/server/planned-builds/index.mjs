@@ -13,8 +13,8 @@ const store = path.join(root, 'Planning/builds.json')
 const read = () => filled(readJson(store, []))
 const revisionOf = list => createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16)
 function settings() {
-  const {name, builds: {test, live}} = config(), now = new Date()
-  return {names: {test, live}, project: name, today: [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')}
+  const {name, builds: {test, live, messageEnd}} = config(), now = new Date()
+  return {names: {test, live}, project: name, end: messageEnd, today: [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-')}
 }
 
 export function plannedBuilds() {

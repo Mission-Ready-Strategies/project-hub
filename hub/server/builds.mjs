@@ -59,8 +59,9 @@ export function takeAsked() {
   }
 }
 
-export function buildAct({action, id, value}) {
-  if (mine.line) return mine.line.act({action, id, value})
+export function buildAct(input = {}) {
+  if (mine.line) return mine.line.act(input)
+  const {action, id, value} = input
   const settings = lineSettings(), ticket = tickets().find(t => t.id === id)
   const whole = (n, most) => need(Number.isInteger(n) && n >= 1 && n <= most, 'Choose a whole number from 1 to ' + most)
   switch (action) {

@@ -145,7 +145,7 @@ const actions = {
     build.hidden = yesNo('Hidden')(body.hidden) ? [...hidden, text] : hidden
     return {id: build.id}
   },
-  publish({builds, build, body, today, names, project}) {
+  publish({builds, build, body, today, names, project, end}) {
     const {on} = body, left = build.items.filter(i => i.stage !== 'ready')
     need(places.includes(on), 'Say where it went out: test or live')
     need(!build[on] && !build.live, `It is on ${names[build.live ? 'live' : 'test']} already`)
@@ -154,7 +154,7 @@ const actions = {
     const out = went({version: body.version, at: body.at || today})
     need(!builds.some(b => b !== build && b[on]?.version === out.version), `Another build is on ${names[on]} with version ${out.version}`)
     const taken = on === 'live' ? along(build, builds) : yesNo('Apart')(body.apart ?? false) ? [] : onTest(builds)
-    build.messages[on] = {text: messageOf(build, on, {along: taken, at: out.at, names, project}).text}
+    build.messages[on] = {text: messageOf(build, on, {along: taken, at: out.at, names, project, end}).text}
     if (on === 'live') for (const b of taken) b.live = {...out, with: build.id}
     else for (const b of taken) {
       b.merged = {into: build.id, at: today, name: build.name, why: '', before: {...structuredClone(build), messages: {}}}
@@ -190,7 +190,7 @@ function open(build, kind, action, names) {
 
 // The list after one change, and what a delete took out. The list it was given is left alone.
 // `names` are what the two steps are called, and `project` starts the public message.
-export function change(builds, body, {today, names, project}) {
+export function change(builds, body, {today, names, project, end}) {
   const waiting = list => list.filter(isPlanned).length, before = waiting(builds)
   builds = structuredClone(builds)
   const exact = builds.find(b => b.id === body.build), build = exact?.merged && ['remove', 'unmerge'].includes(body.action) ? exact : find(builds, body.build), adds = ['add', 'restore'].includes(body.action)
@@ -218,7 +218,7 @@ export function change(builds, body, {today, names, project}) {
     const one = body.list ? list.find(i => i.id === body.id) : build
     need(one, 'That is not there any more', 404)
     need(Object.hasOwn(actions, body.action || ''), 'That is not something a build can do')
-    said = actions[body.action]({builds, build, body, kind, list, one, today, names, project})
+    said = actions[body.action]({builds, build, body, kind, list, one, today, names, project, end})
   }
   if (kind === 'lines') for (const line of list) fitting(line, body.of ? 'item' : 'build')
   need(waiting(builds) <= Math.max(before, queue) || body.action === 'reopen', 'Three builds are already waiting. Merge two, or keep this in Goals for now.')
@@ -235,7 +235,7 @@ function differs(item, linked) {
 const step = build => build.live ? 'live' : build.test ? 'test' : build.items.some(i => i.stage !== 'not-started') ? 'building' : 'planning'
 
 // The list as people read it, in the order they go out. `itemOf` finds a tracker item by its id.
-export function describe(builds, itemOf, {today, names, project}) {
+export function describe(builds, itemOf, {today, names, project, end}) {
   const waiting = builds.filter(isPlanned), byName = id => itemOf(id)?.title || ''
   const linked = ids => ids.map(id => { const {title = '', status = '', kind = ''} = itemOf(id) || {}; return {id, title, status, kind} })
   const milestoneOf = id => { const m = itemOf(id); return m ? {id, name: m.title, goal: m.parent, goalName: byName(m.parent)} : null }
@@ -248,7 +248,7 @@ export function describe(builds, itemOf, {today, names, project}) {
     // A step that this build has too is done here once for all of them.
     const theirs = taken.map(b => ({id: b.id, name: b.name, checks: leftFor.live(b).filter(c => !build.liveChecks.some(own => own.name.toLowerCase() === c.name.toLowerCase())).map(c => ({...c, turn: turn(c)}))}))
     const left = planned ? leftFor.test(build) : build.live ? [] : leftFor.live(build)
-    const message = on => build.messages[on] ? {...build.messages[on], lines: [], silent: []} : messageOf(build, on, {along: on === 'live' ? taken : number === 1 ? onTest(builds) : [], at: today, names, project})
+    const message = on => build.messages[on] ? {...build.messages[on], lines: [], silent: []} : messageOf(build, on, {along: on === 'live' ? taken : number === 1 ? onTest(builds) : [], at: today, names, project, end})
     return {...build, items, checks: steps('checks'), liveChecks: steps('liveChecks'), out: build.out.map(o => { const to = o.to && find(builds, o.to); return {...o, tracker: linked(o.tracker), goes: to ? to.name : o.goes, moved: !!to} }),
       step: step(build), number, was: builds.flatMap(b => find(builds, b.id) === build ? [b.id, ...b.was] : []).filter(id => id !== build.id),
       done, total, late: planned && !!build.date && build.date < today,

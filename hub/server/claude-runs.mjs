@@ -12,8 +12,7 @@ const shape = /^a[0-9a-f]{12,40}$/
 const home = at => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects', at.replace(/[^A-Za-z0-9]/g, '-'))
 // Sessions opened in the folder above work on other projects too. Theirs count
 // only when this project wrote down one of their runs.
-export const here = home(root)
-const above = home(path.dirname(root))
+export const here = home(root), above = home(path.dirname(root))
 
 export const list = folder => { try { return fs.readdirSync(folder) } catch { return [] } }
 const found = new Map()
