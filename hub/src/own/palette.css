@@ -1,7 +1,9 @@
-/* The palette of a marked-up proof: ink on white paper, and one vermilion that
-   only ever means a person's mark. Change these to fit your
-   project; every name has to stay. */
+/* The theme. These are stand-ins, plain ink on white paper: put your project's own
+   colors here, for light and for dark. Every name has to stay. --mark is only ever
+   a person's mark on the work. For letters of your own on the titles, put the font
+   in hub/public, add an @font-face above this and name it in --display. */
 :root {
+  --display: Inter;
   --radius: 6px;
   --background: #ffffff;
   --foreground: #1c2430;

@@ -1,6 +1,7 @@
 {
-  "name": "Project Hub",
-  "tagline": "Sample workshop game",
+  "name": "Project name",
+  "tagline": "Project type",
+  "icon": "",
   "port": 4330,
   "reviewer": "Owner",
   "lead": "Claude",

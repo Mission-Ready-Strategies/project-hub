@@ -57,7 +57,7 @@ Open <http://localhost:4330>. The sample is a small repair-shop game, so every p
 npm run setup
 ```
 
-It asks for a name and clears the sample. Anything you made or changed stays. `npm run doctor` says what this computer still needs.
+It asks for a name, the kind of project and an icon, and clears the sample. The colors are in `hub/src/own/palette.css`. Anything you made or changed stays. `npm run doctor` says what this computer still needs.
 
 The agents and Blender are optional:
 
@@ -150,6 +150,8 @@ These are in `hub.config.json`. Only the port needs a restart.
 
 | Setting | What it does |
 | --- | --- |
+| `name`, `tagline` | The project's name, and under it what kind of project it is |
+| `icon` | A square picture from your project folder, such as `assets/store/icon.jpg`. Empty shows the stand-in. |
 | `reviewer`, `lead` | The names on your notes and on your lead agent's |
 | `auditFirst` | On: finished work goes to your lead agent before it reaches you |
 | `agents.limit` | How many agents run at once |
@@ -169,7 +171,6 @@ These are in `hub.config.json`. Only the port needs a restart.
 | `waitsFor` | Whom a task can wait for besides you and your lead agent, such as `["The store"]` |
 | `statusFromWork` | On: a goal or milestone is as far as the work in it, and nobody sets that by hand |
 | `timeZone` | Such as `America/New_York`: every page tells the time there. Empty uses the zone of the device. |
-| `icon` | A picture in your project to use as the hub's icon |
 | `unit` | What one unit in a model is called. `meter` shows sizes in meters and centimeters. |
 | `colors` | The color around the page on a phone, in light and in dark |
 
@@ -194,7 +195,7 @@ What only your project needs goes in two folders, and every other file stays the
 
 | Folder | What goes in it |
 | --- | --- |
-| `hub/src/own/` | Your own pages, your own parts of the Overview, Goals and the menu, where old addresses lead now, and the colors |
+| `hub/src/own/` | Your own pages, your own parts of the Overview, Goals and the menu, where old addresses lead now, and `palette.css`: the colors and the letters of titles |
 | `hub/server/own/` | What those pages ask the server for, and your own source of sounds, screens, agents or builds |
 
 The first lines of `index.jsx` and `index.mjs` in there say what you can add.

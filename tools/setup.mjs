@@ -12,12 +12,12 @@ import {readJson, writeJson} from '../hub/server/files.mjs'
 import {filled} from '../hub/server/planned-builds/shape.mjs'
 
 const {values} = parseArgs({options: {
-  name: {type: 'string'}, tagline: {type: 'string'}, owner: {type: 'string'}, port: {type: 'string'},
+  name: {type: 'string'}, tagline: {type: 'string'}, icon: {type: 'string'}, owner: {type: 'string'}, port: {type: 'string'},
   clear: {type: 'boolean'}, keep: {type: 'boolean'}, into: {type: 'string'}, 'mark-sample': {type: 'boolean'}, help: {type: 'boolean'},
 }})
 if (values.help) {
   console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 4).map(l => l.slice(3)).join('\n')
-    + '\n\n--name  --tagline  --owner  --port  --clear (remove the sample)  --keep (leave it)')
+    + '\n\n--name  --tagline (what kind of project)  --icon (a square picture in the project)  --owner  --port  --clear (remove the sample)  --keep (leave it)')
   process.exit(0)
 }
 const stop = why => { console.error(why); process.exit(1) }
@@ -110,6 +110,7 @@ function configure(folder, answers) {
   if (answers.name) config.name = answers.name
   if (answers.tagline !== undefined) config.tagline = answers.tagline
   else if (answers.clear && config.tagline === sample.tagline) config.tagline = ''
+  if (answers.icon !== undefined) config.icon = answers.icon
   if (answers.owner) config.reviewer = answers.owner
   if (answers.port) config.port = port(answers.port)
   writeJson(file, config)
@@ -167,7 +168,7 @@ function addTo(folder) {
 async function ask() {
   const now = readJson(path.join(root, 'hub.config.json'), {}), lines = createInterface({input: process.stdin, output: process.stdout})
   const question = async (words, old) => (await lines.question(words + (old ? ' (' + old + ')' : '') + ': ')).trim() || old
-  const answers = {name: await question('Project name', now.name), tagline: await question('One line about it', now.tagline === sample.tagline ? '' : now.tagline), owner: await question('Who reviews the work', now.reviewer), port: await question('Port', String(now.port || 4330))}
+  const answers = {name: await question('Project name', now.name), tagline: await question('What kind of project it is, such as Roblox game', now.tagline === sample.tagline ? '' : now.tagline), icon: await question('Its icon, a square picture in this folder. Leave empty for the stand-in', now.icon), owner: await question('Who reviews the work', now.reviewer), port: await question('Port', String(now.port || 4330))}
   const clear = hasSample() && !/^n/i.test(await question('Clear the sample work? Anything you made or changed stays', 'yes'))
   lines.close()
   return {...answers, clear}
@@ -177,11 +178,11 @@ if (values['mark-sample']) markSample()
 else if (values.into) {
   const folder = path.resolve(values.into)
   const later = addTo(folder)
-  const config = configure(folder, {name: values.name || path.basename(folder), tagline: values.tagline || '', owner: values.owner, port: values.port})
+  const config = configure(folder, {name: values.name || path.basename(folder), tagline: values.tagline || '', icon: values.icon, owner: values.owner, port: values.port})
   console.log(`The hub is in ${folder}.\n\nStart it:\n  cd "${folder}"\n  npm --prefix hub install\n  npm --prefix hub start\n\nThen open http://localhost:${config.port}`)
   if (later.length) console.log('\nThese files were already yours, so they were left alone:\n' + later.map(l => '  ' + l).join('\n'))
 } else {
-  const told = ['name', 'tagline', 'owner', 'port', 'clear', 'keep'].some(k => values[k] !== undefined)
+  const told = ['name', 'tagline', 'icon', 'owner', 'port', 'clear', 'keep'].some(k => values[k] !== undefined)
   if (!told && !process.stdin.isTTY) stop('Say what to change, for example: npm run setup -- --name "My game" --clear')
   const answers = told ? values : await ask()
   const config = configure(root, answers)
