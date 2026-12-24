@@ -11,6 +11,8 @@
 //   words           other words the search finds a page with: {map: 'places streets'}
 //   statuses        a status only your pages use: {Moving: [Activity, 'text-positive']}
 //   documentGroups  headings for many documents: [['Plans', ['roadmap', 'budget']]]
+//   documentsFirst  what stands on top there: {'start/README': ['The project', 'What it is']}
+//   movedDocuments  documents with a new name: {'old-plan': 'plan'}
 //   useNeeds        a hook that gets what needs the owner, {needs, pieces}, and gives it
 //                   back with something of your own in it
 //   useWaits        a hook that counts what waits on your own pages: {map: 3}

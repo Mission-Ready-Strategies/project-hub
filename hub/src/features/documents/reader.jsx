@@ -70,12 +70,13 @@ function inParts(source, phone) {
 }
 
 // A long document opens as its headings, so what is in it can be seen at once. A link to a heading opens that part,
-// one from the search opens at the words. `query` is what was searched for.
-export function Reader({markdown, query}) {
+// one from the search opens at the words. `query` is what was searched for. With `lead` the first part is open when nothing
+// stands above it: a report says there in one sentence what it found.
+export function Reader({markdown, query, lead}) {
   const phone = useIsMobile(), {intro, parts} = useMemo(() => inParts(markdown, phone), [markdown, phone]), box = useRef(null), searched = useRef(query)
   const keys = parts.flatMap(p => [p.key, ...(p.parts || []).map(q => q.key)])
   const holding = id => { const p = parts.find(p => p.ids.includes(id)), q = p?.parts && p.parts.find(q => q.ids.includes(id)); return [p?.key, q?.key].filter(Boolean) }
-  const [open, setOpen] = useState(() => new Set(holding(asked())))
+  const [open, setOpen] = useState(() => new Set([...holding(asked()), ...lead && !intro.trim() && parts.length ? ['0'] : []]))
   const all = keys.every(k => open.has(k))
   const turn = (key, on) => setOpen(old => { const next = new Set(old); if (on) next.add(key); else next.delete(key); return next })
   useEffect(() => {

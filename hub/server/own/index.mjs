@@ -13,6 +13,10 @@
 //   line        a Blender line of your own: {state(), act(body)}
 //   sounds      sounds that are not files in the sounds folder: {list(), play(id)}
 //   unkept      addresses whose answers no browser may keep, such as ['/api/sales']
+//   marked      says something more about the agents before the page gets them: list => list
+//   shelves     documents from other folders, only to read: {ready(), idOf(file), state()}.
+//               state() gives {shelves: [{id, title}], items: [{file, shelf, title, notes: []}],
+//               sources: [], problems: []}. server/documents.mjs puts them on the page
 //   playground  a kit that keeps its settings another way: {ready(), files(), state(), file(path)}
 //
 // The shape each one gives back is the one of the hub's own: server/builds.mjs,

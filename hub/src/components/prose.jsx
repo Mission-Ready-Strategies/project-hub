@@ -1,22 +1,28 @@
-import {useState} from 'react'
+import {createContext, useContext, useState} from 'react'
 import Markdown from 'react-markdown'
 import gfm from 'remark-gfm'
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table'
-import {pictureUrl} from '@/features/documents/pictures'
+import {home, mockupName, pathFrom, pictureUrl} from '@/features/documents/pictures'
 import {cn} from '@/lib/utils'
 
-// Links are written relative to Planning/Documents. Pictures go through the
-// document picture route; other documents and mockups open in the hub.
-function link(url = '') {
+// The folder the text lies in, because its links are written from there, and what another document is called in the
+// address of its page.
+export const Place = createContext({folder: home, idOf: file => file.match(/^Planning\/Documents\/([\w-]+)\.md$/)?.[1]})
+
+// Other documents and mockups open in the hub, pictures go through the route for them. Nothing for what the hub cannot show.
+function link(url = '', {folder, idOf}) {
   if (/^(https?:|\/[^/]|#)/.test(url)) return url
-  const doc = url.match(/^(?:\.\/)?([\w-]+)\.md(#.*)?$/)
-  if (doc) return '/documents/' + doc[1] + (doc[2] || '')
-  const mock = url.match(/^(?:\.\.\/)?mockups\/(.+)$/)
-  return mock ? '/mockups/' + mock[1] : pictureUrl(url)
+  const file = pathFrom(folder, url), doc = file && idOf(file)
+  if (doc) return '/documents/' + doc + (url.match(/#.*$/)?.[0] || '')
+  return mockupName(file) ? '/mockups/' + mockupName(file) : pictureUrl(url, folder)
+}
+function Link({href, children}) {
+  const url = link(href, useContext(Place))
+  return url ? <a href={url} className="text-info hover:text-foreground">{children}</a> : <span>{children}</span>
 }
 
 function Picture({src, alt, title}) {
-  const [failed, setFailed] = useState(null), url = pictureUrl(src)
+  const [failed, setFailed] = useState(null), {folder} = useContext(Place), url = pictureUrl(src, folder)
   return <span className="my-6 block">
     {!url || failed === url ? <span className="text-muted-foreground">{alt || 'This picture could not be shown.'}</span> : <a href={url} target="_blank" rel="noopener" className="block">
       <img src={url} alt={alt || ''} loading="lazy" onError={() => setFailed(url)} className="h-auto w-full rounded-md border"/></a>}
@@ -54,7 +60,7 @@ const parts = {
   table: p => <div className="my-6 leading-normal"><Table {...plain(p)}/></div>,
   thead: p => <TableHeader {...plain(p)}/>, tbody: p => <TableBody {...plain(p)}/>, tr: p => <TableRow {...plain(p)}/>,
   th: p => <TableHead className="whitespace-normal" {...plain(p)}/>, td: p => <TableCell {...plain(p)}/>,
-  a: ({href, children}) => link(href) ? <a href={link(href)} className="text-info hover:text-foreground">{children}</a> : <span>{children}</span>,
+  a: Link,
   img: Picture,
 }
 

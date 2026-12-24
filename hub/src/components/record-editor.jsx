@@ -5,6 +5,8 @@ import {Menu} from '@/components/controls'
 import {DateField} from '@/components/date-field'
 import {FormShell, MoreFields} from '@/components/form-shell'
 import {StatusMark, statusWord} from '@/components/status-mark'
+import {TextLink} from '@/components/text-link'
+import {addressOf} from '@/features/documents/shelves'
 import {Field, FieldLabel} from '@/components/ui/field'
 import {Input} from '@/components/ui/input'
 import {Textarea} from '@/components/ui/textarea'
@@ -74,6 +76,8 @@ export function RecordEditor({spec, data, commit, close}) {
   const status = statusFromWork && !isTask
     ? <Field><FieldLabel asChild><span>Status</span></FieldLabel><p className="flex min-h-9 items-center gap-3 text-sm"><StatusMark value={value.status}/><span className="text-muted-foreground">Follows the work in it</span></p></Field>
     : choice('status', 'Status', itemStatuses.map(s => [s, statusWord(s)]), next => setValue(v => withStatus(v, next, form.first)))
+  // The documents this came of.
+  const found = value.id && !isText ? data.documents.filter(d => d.tasks?.includes(value.id)) : []
   // A new one has not begun, so its status is one of the things nobody has to look at.
   const seldom = [value.area, value.owner, value.due && 'due ' + formatDate(value.due), !value.id && isTask && value.status !== 'Queued' && statusWord(value.status)].filter(Boolean)
 
@@ -86,6 +90,8 @@ export function RecordEditor({spec, data, commit, close}) {
     </> : <>
       {text('title', 'Title', {required: true, autoFocus: true})}
       {area('notes', 'Details')}
+      {found.length > 0 && <Field><FieldLabel asChild><span>Where it comes from</span></FieldLabel>
+        <ul>{found.map(d => <li key={d.id}><TextLink href={addressOf(d.id)} onClick={close} className="text-info">{d.title}</TextLink></li>)}</ul></Field>}
       {value.id && status}
       {waitsFields({value, setValue, record: form.first, text, choice, waiters, reviewer})}
       {value.kind !== 'Goal' && choice('parent', parentKind, [[none, 'None'], ...data.items.filter(r => r.kind === parentKind).map(r => [r.id, r.title])],

@@ -21,7 +21,8 @@ import {buildLog, hubFile} from './server/line.mjs'
 import {mine} from './server/own.mjs'
 import {plannedBuilds, plannedBuildsAct} from './server/planned-builds/index.mjs'
 import {kitFile, playground} from './server/playground.mjs'
-import {documentImage, project, saveProject} from './server/project.mjs'
+import {documentImage, documentText, findDocuments} from './server/documents.mjs'
+import {project, saveProject} from './server/project.mjs'
 import {watchServer} from './server/restart.mjs'
 import {act, approveMany, beforeFile, refresh, reviews, shots} from './server/reviews.mjs'
 import {rules, saveRule} from './server/rules.mjs'
@@ -47,6 +48,8 @@ const get = {
   // `short=yes` is what a page needs that shows no pictures: names, where everything stands, and how many notes are open.
   '/api/review': query => query.get('short') === 'yes' ? short(review()) : review(),
   '/api/project': project,
+  '/api/document': query => documentText(query.get('id')),
+  '/api/documents/find': query => findDocuments(query.get('q')),
   '/api/rules': rules,
   // `tail=no` leaves out the end of every run's log: only the page of the agents shows it, and it is most of this answer.
   '/api/agents': query => { const all = agents(); return query.get('tail') === 'no' ? {...all, agents: all.agents.map(({tail, ...a}) => a)} : all },
@@ -97,7 +100,7 @@ function local(p, query) {
   if (first === 'shots') return /^[\w-]+\.(jpg|png)$/.test(tail) ? path.join(shots, tail) : null
   if (first === 'dist' && /^(app\.(js|css)|parts\/[\w.-]+\.js)$/.test(tail)) return at('dist/' + tail)
   if (!rest.length && /^[\w-]+\.(svg|png|woff2|txt)$/.test(first)) return at('public/' + first)
-  if (p === '/api/document-image') return documentImage(query.get('path'))
+  if (p === '/api/document-image') return documentImage(query.get('file'))
   return null
 }
 
