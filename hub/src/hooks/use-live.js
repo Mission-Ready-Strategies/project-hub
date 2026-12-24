@@ -37,17 +37,13 @@ export function useLive(url, every = 4000) {
     document.addEventListener('visibilitychange', seen)
     return () => { closed = true; clearTimeout(timer); document.removeEventListener('visibilitychange', seen) }
   }, [refresh, every])
-  // Change something, then show the hub's answer. Resolves to it, or to null after saying what went wrong.
-  const act = useCallback(async (body, done) => {
-    try {
-      const next = await postJson(url, body)
-      take(next)
-      if (done) toast.success(done)
-      return next
-    } catch (e) {
-      toast.error(e.message)
-      return null
-    }
+  // Change something, then show the hub's answer. `send` throws what went wrong; `act` says it and resolves to null.
+  const send = useCallback(async (body, done) => {
+    const next = await postJson(url, body)
+    take(next)
+    if (done) toast.success(done)
+    return next
   }, [url, take])
-  return {data, error, act, refresh, take}
+  const act = useCallback((body, done) => send(body, done).catch(e => { toast.error(e.message); return null }), [send])
+  return {data, error, act, send, refresh, take}
 }

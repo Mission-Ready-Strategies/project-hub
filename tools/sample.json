@@ -38,6 +38,12 @@
     "t-upgrades": "de1b85be7b74988b"
   },
   "overview": "5b413df8e6010534",
+  "builds": {
+    "empty-workshop": "9c84a755ba81f01d",
+    "toolbox-shop-sounds": "2f07e43673641bc9",
+    "desk-lamp-job-board": "7aa4ac30208b6088",
+    "shop-upgrades": "cacea2d78ba12d67"
+  },
   "tagline": "Sample workshop game",
   "notes": [
     "817162ac6a08d57d",

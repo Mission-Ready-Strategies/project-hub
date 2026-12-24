@@ -22,6 +22,8 @@ const defaults = {
   },
   blender: {path: '', limit: 2, bigLimit: 1, minFreeMemory: 30, lineFolder: ''},
   budgets: {},
+  // The two steps a planned build goes out on, and how long the post it is announced in may be.
+  builds: {test: 'Test', live: 'Live', messageLimit: 2000},
 }
 
 const plain = value => value && typeof value === 'object' && !Array.isArray(value)

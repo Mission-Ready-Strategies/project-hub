@@ -1,6 +1,8 @@
 import {Progress as Bar} from '@/components/ui/progress'
 import {StatusMark} from '@/components/status-mark'
 
+export const isWork = item => !['Goal', 'Milestone'].includes(item.kind)
+
 // How much of the work inside is done. A goal counts the tasks in its milestones.
 export function Progress({item, items}) {
   const inside = items.filter(x => x.parent === item.id)

@@ -19,6 +19,8 @@ Everything is stored as plain files in your project. There is no account, no dat
 | **Sounds** | Every sound with what it is for, played one by one or in a row. |
 | **Notes** | Draw on any of these and write what should change. The note keeps the camera, the part, the screen and a picture of your marks. |
 | **Rules** | The short list every agent reads before it starts. Notes that keep coming back become rules. |
+| **Goals** | The big things you want and the milestones to each: how far along it is, what is next, what is late, and what is ready to be closed. |
+| **Builds** | What goes out next and after that. Each build lists its pieces and the steps before testers and then everyone get it, says what is your turn, and writes its update message as you go. |
 | **Tracker** | Goals, milestones, tasks, issues and playtests, with documents beside them. |
 
 ![Marking up a model](docs/markup.jpg)
@@ -26,6 +28,8 @@ Everything is stored as plain files in your project. There is no account, no dat
 ![The UI playground](docs/playground.jpg)
 
 ![Agents at work](docs/agents.jpg)
+
+![The builds that go out next](docs/builds.jpg)
 
 ## Start
 
@@ -69,6 +73,16 @@ This copies the hub in without changing a file that is already there, except for
 
 The queue starts paused. Nothing runs until you turn it on.
 
+## How a build goes out
+
+A build is a few finished pieces that go out together, named after what is in it. At most three wait in line.
+
+1. Put pieces in the list and link them to the tracker and a milestone. Lock the list when it is settled: from then on every change needs a reason and is written down.
+2. When every piece is ready and the steps are ticked, you publish it to testers and say on the page which version it became. It takes in the build testers had, message included, unless you keep the two apart.
+3. When testers are happy you publish it to everyone and say so again. Hide any line that not everyone needs to read, copy the message and post it where you like, such as Discord. The hub posts nothing.
+
+Two builds that wait can be merged, and undone until something in them changes. The two places are called Test and Live until you name them in `hub.config.json`.
+
 ## Where things are
 
 | Folder | What goes in it |
@@ -82,7 +96,8 @@ The queue starts paused. Nothing runs until you turn it on.
 | `Planning/reviews.json` | Notes and approvals, and `Planning/feedback/` the same notes for agents to read |
 | `Planning/mockups/` | HTML pages and pictures |
 | `Planning/Documents/` | Markdown documents |
-| `Planning/project.json` | The tracker |
+| `Planning/project.json` | The tracker. Goals and milestones stand in the order of this file. |
+| `Planning/builds.json` | The builds of the Builds page |
 | `hub.config.json` | Name, port, agents, Blender and triangle budgets |
 | `.hub/` | Logs and queue state for this computer. Not committed. |
 
@@ -134,6 +149,8 @@ These are in `hub.config.json`. Only the port needs a restart.
 | `blender` | Path, builds at once, and how much memory has to be free |
 | `blender.lineFolder` | Point several projects at one folder, such as `~/.blender-line`, and they share one line |
 | `budgets` | Most triangles for each asset category |
+| `builds.test`, `builds.live` | What the two places a build goes to are called, such as Beta and Store |
+| `builds.messageLimit` | How many characters fit in one update message |
 | `allowedHosts` | Extra addresses the hub answers to |
 | `reviews`, `feedback`, `rules`, `sounds` | Where these are kept, for a project that has its own places for them |
 | `lists` | A folder of JSON lists of assets, for a project whose scripts write them. Each entry is what an `asset.json` holds, with paths from the project folder. |
