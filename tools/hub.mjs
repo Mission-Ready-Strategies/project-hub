@@ -21,6 +21,8 @@ const help = `node tools/hub.mjs <what> [action] ...
   agent add "name" [--id id] [--agent chatgpt|claude] [--model name] [--latest "text"] [--note "text"]
             [--pid number | --run id]       a process or Claude run the hub can watch
   agent update <id> [--status done|failed|stopped|paused] [--latest "text"] [--note "text"]
+  agent open                                who is open for more than ${config().agents.longest} minutes; ends with 1 when somebody is
+  doc find "words"                          look here before you research: every document with these words
   rule list
   rule add "title" --body "text" [--group name] [--from "where it came from"]
   item list [goal|milestone|task|issue|playtest]
@@ -121,8 +123,21 @@ const commands = {
     async off() { await call('/api/agents', {action: 'off'}); say('The queue is paused. Running agents carry on.') },
   },
   agent: {
+    async open() {
+      const {agents, now} = await call('/api/agents'), late = agents.filter(a => a.late)
+      if (!late.length) return say('Nobody is open for too long.')
+      table(late.map(a => [a.id, a.name, 'open for ' + Math.round((now - a.late.open) / 6e4) + ' minutes']))
+      process.exit(1)
+    },
     async add() { const {id, agent, model, latest, note, pid, run} = options; const out = await call('/api/agents', {action: 'record', agent: {id, name: must(rest[0], 'Name the agent'), agent, model, latest, note, pid, run}}); say('Added as ' + out.id) },
     async update() { const {status, latest, model, note, pid, run} = options; await call('/api/agents', {action: 'record', agent: {id: must(rest[0], 'Which agent?'), status, latest, model, note, pid, run}}); say('Updated.') },
+  },
+  doc: {
+    async find() {
+      const query = must(rest.join(' '), 'Find what?'), has = d => query.toLowerCase().split(/\s+/).every(w => (d.title + ' ' + (d.markdown || '')).toLowerCase().includes(w))
+      const {hits} = await call('/api/documents/find?q=' + encodeURIComponent(query)), {documents} = await call('/api/project'), found = documents.filter(d => hits.some(h => h.id === d.id) || has(d))
+      found.length ? table(found.map(d => [d.file, d.title, d.answer || ''])) : say('Nobody wrote about that yet.')
+    },
   },
   rule: {
     async list() { for (const r of (await call('/api/rules')).rules) say(`R${r.number}. ${r.title} (${r.group})`) },

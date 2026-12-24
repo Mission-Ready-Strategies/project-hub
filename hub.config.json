@@ -9,6 +9,7 @@
   "allowedHosts": [],
   "agents": {
     "limit": 3,
+    "longest": 90,
     "chatgpt": {"command": "codex", "model": "", "effort": "high", "access": "workspace-write"},
     "claude": {"command": "claude", "model": "opus", "effort": "high", "access": "acceptEdits",
       "allow": ["Bash(node tools/hub.mjs *)", "Bash(node tools/blender.mjs *)"]}

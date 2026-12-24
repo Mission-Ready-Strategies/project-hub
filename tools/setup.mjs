@@ -45,6 +45,7 @@ const pieces = {
   'UI playground': {subjects: ['ui-playground'], files: ['Design/ui/index.html', 'Design/ui/kit.css', 'Design/ui/kit.js', 'Design/ui/settings.json', 'Design/ui/workbench.jpg']},
   'Job board mockup': {subjects: ['mockup/job-board.html'], files: ['Planning/mockups/job-board.html']},
   'Design document': {files: ['Planning/Documents/game-design.md']},
+  'Page of research': {files: ['Planning/research/research-page.md']},
   'Desk lamp brief': {files: ['Planning/briefs/001-desk-lamp.md']},
   'Job board brief': {files: ['Planning/briefs/002-job-board-empty.md']},
 }

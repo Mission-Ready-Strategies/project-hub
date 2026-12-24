@@ -90,7 +90,7 @@ function DocumentList({documents: all, start, items, library, edit}) {
       : <>
         {library && <><Trouble className="mb-6">{library.trouble}</Trouble><OutOfPlace problems={library.problems} folds={folds}/></>}
         {front.length > 0 && <section className="mb-6"><SectionHeader title="Start here"/>
-          <Rows>{front.map(d => <Line key={d.id} doc={d} name={opening[d.id]?.[0] || d.title} detail={opening[d.id]?.[1]}/>)}{first && <Line doc={first} name={first.title} detail="How the game is meant to work, in short"/>}</Rows></section>}
+          <Rows>{front.map(d => <Line key={d.id} doc={d} name={opening[d.id]?.[0] || d.title} detail={opening[d.id]?.[1]}/>)}{first && <Line doc={first} name={first.title} detail="How it is meant to work, in short"/>}</Rows></section>}
         {!library && plans.length > 2 * NEWEST && <section className="mb-6"><SectionHeader title="Changed last"/>
           <Rows>{newest.map(d => <Line key={d.id} doc={d} detail={formatTime(d.modifiedAt)}/>)}</Rows></section>}
         {first && !front.length && <Rows aria-label="Start here" className="mb-6 border-t"><Line doc={first} name={first.title} detail="Start here"/></Rows>}

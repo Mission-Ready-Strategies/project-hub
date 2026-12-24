@@ -6,11 +6,12 @@ import {resultOf} from './agent-result'
 const QUIET = 15 * 60e3 // no step for this long is worth a word
 const last = a => a.seen || a.updated || 0
 
-// The agents sorted by what they mean to who looks: at work, not started, stuck, ended.
+// The agents sorted by what they mean to who looks: at work, open too long (agents.longest in hub.config.json), not started, stuck, ended.
 export function sort(agents, now, lead) {
-  const out = {working: [], waiting: [], stuck: [], ended: []}
+  const out = {working: [], late: [], waiting: [], stuck: [], ended: []}
   for (const a of once(agents)) {
-    if (a.status === 'running') {
+    if (a.late && a.status === 'running') out.late.push({agent: a, state: 'Open too long', time: duration(now - a.late.open)})
+    else if (a.status === 'running') {
       const quiet = last(a) && now - last(a) > QUIET
       out[quiet ? 'stuck' : 'working'].push({agent: a, state: quiet ? 'Gone quiet' : 'Working', time: quiet ? formatTime(last(a), now, 'since') : a.started ? duration(now - a.started) : null})
     } else if (a.status === 'review') {
@@ -23,6 +24,7 @@ export function sort(agents, now, lead) {
     else out.ended.push({agent: a, state: {failed: 'Failed', stopped: 'Stopped'}[a.status], time: a.ended && formatTime(a.ended, now), line: resultOf(a), below: true})
   }
   out.working.sort((a, b) => (b.agent.started || 0) - (a.agent.started || 0))
+  out.late.sort((a, b) => a.agent.late.open - b.agent.late.open)
   out.waiting.sort((a, b) => (b.agent.priority || 0) - (a.agent.priority || 0))
   out.stuck.sort((a, b) => (last(b.agent) || b.agent.ended || 0) - (last(a.agent) || a.agent.ended || 0))
   out.ended.sort((a, b) => (b.agent.ended || 0) - (a.agent.ended || 0))

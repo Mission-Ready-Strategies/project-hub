@@ -11,7 +11,7 @@ Everything is stored as plain files in your project. There is no account, no dat
 | Page | What it is for |
 | --- | --- |
 | **Overview** | What needs you, one thing at a time and what holds up the most first. Below it: who is working, the next build and your goals. |
-| **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See who works, who is stuck, what came out of it, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up by themselves. |
+| **Agents** | Write a brief and queue it for ChatGPT (Codex) or Claude (Claude Code). See who works, who is stuck, who is open too long, what came out of it, and how much of your plan is used. Claude's subagents and Codex sessions you start yourself in this folder show up by themselves. |
 | **Goals** and **Milestones** | The big things you want and the steps to each: how far along it is, what is left, what is blocked or late. |
 | **Tracker** | Tasks, issues and playtests. A task that waits for someone says for whom, what they have to do and where. |
 | **Builds** | What goes out next and after that. Each build lists its pieces and the steps before testers and then everyone get it, says what is your turn, and writes its update message as you go. |
@@ -24,7 +24,7 @@ Everything is stored as plain files in your project. There is no account, no dat
 | **Agent eyes** | The pictures Claude's agents look at, newest first: screenshots, renders, pages in a browser. Zoom in, read what the agent said before it, or send one to Mockups and draw on it. |
 | **Notes** | Draw on any of these and write what should change. The note keeps the camera, the part, the screen and a picture of your marks. |
 | **Rules** | The short list every agent reads before it starts. Notes that keep coming back become rules. |
-| **Documents** | Markdown files, with headings and a search through all of them. |
+| **Documents** | How it is meant to work, what your agents found out, with the answer in the list, and the reports of checks. One search goes through all of them. |
 
 One tap on **Good** approves a piece and opens the next one, and **Undo** takes it back. What you were writing is still there after a reload.
 
@@ -104,7 +104,7 @@ Two builds that wait can be merged, and undone until something in them changes. 
 | `Planning/rules.md` | The project rules |
 | `Planning/reviews.json` | Notes and approvals, and `Planning/feedback/` the same notes for agents to read |
 | `Planning/mockups/` | HTML pages and pictures |
-| `Planning/Documents/` | Markdown documents |
+| `Planning/Documents/` | Markdown documents. Those in `Planning/research/` and `Planning/reviews/` show up on the same page, only to read |
 | `Planning/project.json` | The tracker. Goals and milestones stand in the order of this file. |
 | `Planning/builds.json` | The builds of the Builds page |
 | `hub.config.json` | Name, port, agents, Blender and triangle budgets |
@@ -155,6 +155,7 @@ These are in `hub.config.json`. Only the port needs a restart.
 | `reviewer`, `lead` | The names on your notes and on your lead agent's |
 | `auditFirst` | On: finished work goes to your lead agent before it reaches you |
 | `agents.limit` | How many agents run at once |
+| `agents.longest` | After how many minutes an agent counts as open too long. 0 turns it off |
 | `agents.chatgpt`, `agents.claude` | Command, model, effort and access. An empty model uses the tool's own default. |
 | `agents.claude.allow` | Commands Claude may run without asking |
 | `blender` | Path, builds at once, and how much memory has to be free |

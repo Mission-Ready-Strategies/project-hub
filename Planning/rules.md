@@ -20,6 +20,14 @@ Read the open notes in Planning/feedback/notes.md for what you are about to chan
 
 Delete your scratch files, old versions and test renders before you report. Git keeps the history.
 
+### R11. Check once, and only what you changed
+
+Run the checks that read what you changed, not all of them. The same check on the same code says the same thing, so do not run it again. The full check runs once, where the pieces are put together.
+
+### R12. One piece of work, then stop
+
+A brief is one thing that takes about an hour. Build it, look at it, report it and stop. Do not stay open to wait for a check or for another agent. What you found beside it goes into the report as one line.
+
 ## Models
 
 ### R5. Nothing floats and nothing flickers

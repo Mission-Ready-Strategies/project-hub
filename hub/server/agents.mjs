@@ -120,10 +120,13 @@ export function agents() {
   for (const [a, [r]] of pairs) { a.run = r.run; loose.splice(loose.indexOf(r), 1) }
   const written = rows.map(withFacts)
   for (const a of written) known.add(a.thread)
+  // Open for longer than one piece of work takes: the lead looks into it.
+  const longest = config().agents.longest * 60e3, now = Date.now()
+  const timed = a => longest && a.status === 'running' && a.started && now - a.started > longest ? {...a, late: {open: a.started}} : a
   return {
-    now: Date.now(), queue: {on: queue().on, limit: limit()}, usage: usage(past),
+    now, queue: {on: queue().on, limit: limit()}, usage: usage(past),
     makers: Object.fromEntries(Object.keys(makers).map(id => [id, {label: makers[id], model: runner(id).model, effort: runner(id).effort}])),
-    agents: mine.marked([...list.map(b => fromBrief(b, past)), ...written, ...loose, ...codexSessions(root, known)]),
+    agents: mine.marked([...list.map(b => fromBrief(b, past)), ...written, ...loose, ...codexSessions(root, known)].map(timed)),
   }
 }
 
