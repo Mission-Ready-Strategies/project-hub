@@ -1,4 +1,4 @@
-import {Blocks, Bot, Box, ClipboardList, Files, Images, LayoutDashboard, MessageSquareText, Milestone, MonitorPlay, MonitorSmartphone, PackageCheck, Ruler, Target, Volume2} from 'lucide-react'
+import {Blocks, Bot, Box, ClipboardList, Eye, Files, Images, LayoutDashboard, MessageSquareText, Milestone, MonitorPlay, MonitorSmartphone, PackageCheck, Ruler, Target, Volume2} from 'lucide-react'
 import {moved as ownMoves, pages as ownPages} from '@/own'
 
 export const navigation = [
@@ -17,6 +17,7 @@ export const navigation = [
     ['mockups', 'Mockups', MonitorSmartphone],
     ['store-art', 'Store art', Images],
     ['sounds', 'Sounds', Volume2],
+    ['eyes', 'Agent eyes', Eye],
     ['notes', 'Notes', MessageSquareText],
   ]],
   ['Reference', [

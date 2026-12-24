@@ -34,11 +34,12 @@ function whole(file) {
   return head.toString('ascii', 0, 4) === 'glTF' && head.readUInt32LE(8) === s.size
 }
 
-// Several pages ask within the same second; hundreds of files need one look.
-// `last` is the newest look there was, without taking another.
+// Several pages ask within the same second; hundreds of files need one look. `last` is the
+// newest look there was, without taking another. `forget` is for a file the hub just wrote.
 const brief = work => {
   let value, at = 0
-  return Object.assign(() => Date.now() - at < 900 ? value : (value = work(), at = Date.now(), value), {last: () => value})
+  const answer = () => Date.now() - at < 900 ? value : (value = work(), at = Date.now(), value)
+  return Object.assign(answer, {last: () => value, forget: () => { at = 0 }})
 }
 
 // folder: where the paths in the entry start.

@@ -18,6 +18,7 @@ import {PlannedBuilds} from '@/features/planned-builds/planned-builds'
 import {WorkPage} from '@/features/work/work-page'
 import {Documents} from '@/features/documents/documents'
 import {AssetReview} from '@/features/assets/asset-review'
+import {Eyes} from '@/features/eyes/eyes'
 import {Mockups} from '@/features/mockups/mockups'
 import {Playground} from '@/features/playground/playground'
 import {Agents} from '@/features/agents/agents'
@@ -30,7 +31,7 @@ import {pages as ownPages} from '@/own'
 
 const screens = {
   '': Overview, agents: Agents, builds: Builds, tracker: WorkPage, milestones: WorkPage, goals: Goals, 'planned-builds': PlannedBuilds,
-  assets: AssetReview, playground: Playground, mockups: Mockups, 'store-art': StoreArt, sounds: Sounds, notes: NotesPage, rules: Rules, documents: Documents,
+  assets: AssetReview, playground: Playground, mockups: Mockups, 'store-art': StoreArt, sounds: Sounds, eyes: Eyes, notes: NotesPage, rules: Rules, documents: Documents,
   ...Object.fromEntries(ownPages.map(p => [p.id, p.screen])),
 }
 
