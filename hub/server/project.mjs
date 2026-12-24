@@ -1,26 +1,19 @@
-// The tracker (Planning/project.json) and the documents (Planning/Documents/*.md).
+// The tracker (Planning/project.json), and what is written on its pages: items and documents (documents.mjs).
 import fs from 'node:fs'
 import path from 'node:path'
-import {createHash, randomUUID} from 'node:crypto'
+import {randomUUID} from 'node:crypto'
 import {config, root} from './config.mjs'
-import {HubError, need, readJson, rel, text, under, write, writeJson} from './files.mjs'
+import {documents, folder, hash, library} from './documents.mjs'
+import {HubError, need, readJson, text, write, writeJson} from './files.mjs'
+import {mine} from './own.mjs'
 import {fillTask} from './task-fields.mjs'
-import {isPicturePath} from '../src/features/documents/pictures.js'
 
-const folder = path.join(root, 'Planning/Documents'), store = path.join(root, 'Planning/project.json')
+const store = path.join(root, 'Planning/project.json')
 export const kinds = ['Goal', 'Milestone', 'Task', 'Issue', 'Playtest']
 export const statuses = ['Queued', 'In progress', 'Blocked', 'Done']
-const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 16)
 const date = v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().startsWith(v)
 const conflict = () => { throw new HubError(409, 'Somebody else changed this meanwhile.') }
 
-function documents() {
-  if (!fs.existsSync(folder)) return []
-  return fs.readdirSync(folder).filter(n => /^[\w-]+\.md$/.test(n) && fs.lstatSync(path.join(folder, n)).isFile()).sort().map(n => {
-    const file = path.join(folder, n), markdown = fs.readFileSync(file, 'utf8'), id = n.slice(0, -3)
-    return {id, title: markdown.match(/^# (.+)$/m)?.[1] || id, file: rel(file), markdown, revision: hash(markdown), modifiedAt: fs.statSync(file).mtimeMs}
-  })
-}
 const tracker = () => { const data = readJson(store, {}); return {overview: data.overview || '', items: Array.isArray(data.items) ? data.items : []} }
 
 export const trackerItems = () => tracker().items
@@ -31,11 +24,11 @@ const written = ['title', 'kind', 'status', 'parent', 'area', 'due', 'owner', 'n
 const itemRevision = item => hash(JSON.stringify(written.map(key => key === 'status' && config().statusFromWork && ['Goal', 'Milestone'].includes(item.kind) ? '' : item[key] ?? '')))
 
 // `text=no` leaves the documents' text out. Only the pages of the documents show it, and it is nearly all of this answer.
-export function project(query) {
-  const data = tracker(), list = documents()
-  return {...data, items: data.items.map(item => ({...item, revision: itemRevision(item)})), documents: query?.get('text') === 'no' ? list.map(({markdown, ...d}) => d) : list, start: config().startDocument, revisions: {items: hash(JSON.stringify(data))}}
+export async function project(query) {
+  await mine.shelves?.ready()
+  const data = tracker()
+  return {...data, items: data.items.map(item => ({...item, revision: itemRevision(item)})), ...library(query?.get('text') === 'no'), start: config().startDocument, revisions: {items: hash(JSON.stringify(data))}}
 }
-export const documentImage = file => isPicturePath(file) ? under(folder, file) : null
 
 function saveDocument({revision, record}) {
   const doc = record.id && documents().find(d => d.id === record.id)

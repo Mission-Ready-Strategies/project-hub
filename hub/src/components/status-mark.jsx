@@ -1,4 +1,4 @@
-import {Ban, Circle, CircleCheck, CircleDashed, CircleDot, CirclePause, CirclePlay, CircleX, Clock3, FileX, FlaskConical, Globe, Hand, Hourglass, Inbox, LoaderCircle, OctagonMinus, PackageCheck, TriangleAlert} from 'lucide-react'
+import {Ban, Circle, CircleCheck, CircleDashed, CircleDot, CirclePause, CirclePlay, CircleX, Clock3, FileX, FlaskConical, Globe, Hand, Hourglass, Inbox, LoaderCircle, OctagonMinus, PackageCheck, Timer, TriangleAlert} from 'lucide-react'
 import {cn} from '@/lib/utils'
 import * as mine from '@/own'
 
@@ -38,6 +38,7 @@ const looks = {
   'On hold': [CirclePause, look],
   Stuck: [Hourglass, look],
   'Gone quiet': [Hourglass, look],
+  'Open too long': [Timer, look],
   Passed: [CircleCheck, good],
   Ended: [CircleCheck, quiet],
   Failed: [CircleX, bad],

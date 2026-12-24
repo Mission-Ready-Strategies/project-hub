@@ -47,8 +47,8 @@ function usual(past, brief) {
 // A document opens on the Documents page, anything else as plain text.
 function link(file) {
   if (!file || !fs.existsSync(file)) return null
-  const doc = rel(file).match(/^Planning\/Documents\/([\w-]+)\.md$/)
-  return {file: rel(file), url: doc ? '/documents/' + doc[1] : '/api/agents/file?path=' + encodeURIComponent(rel(file))}
+  const doc = rel(file).match(/^Planning\/Documents\/([\w-]+)\.md$/)?.[1] || mine.shelves?.idOf(rel(file))
+  return {file: rel(file), url: doc ? '/documents/' + doc : '/api/agents/file?path=' + encodeURIComponent(rel(file))}
 }
 const runner = agent => config().agents[agent]
 
@@ -86,8 +86,8 @@ function withFacts(a) {
   const run = claudeRun(a.run), working = a.pid ? alive(a.pid) : run ? run.live : null, log = a.log && inside(a.log), end = tail(log)
   let {status, started} = a
   if (status === 'running' && working === false) status = 'review'
-  // It was given more to do after somebody ticked it off.
-  const again = !!run?.live && status !== 'running'
+  // It was given more to do after somebody ticked it off. Its last words may come up to a minute later.
+  const again = !!run?.live && status !== 'running' && run.seen > (a.ended || 0) + 60e3
   if (again) { status = 'running'; started = null }
   const last = Math.max(run && !run.live ? run.seen : 0, end && !working ? end.updated : 0)
   return {
@@ -98,24 +98,35 @@ function withFacts(a) {
   }
 }
 
+// "Fixes: the menu" and "Fix 5: the menu" are one piece of work: two words and half of the shorter name are the same.
+const small = new Set(['the', 'and', 'for', 'with', 'what', 'that', 'from', 'new', 'into'])
+const wordsOf = name => new Set((name.toLowerCase().match(/[a-z\d]{3,}/g) || []).filter(w => !small.has(w)))
+function alike(one, other) {
+  const a = wordsOf(one), b = wordsOf(other), n = a.intersection(b).size
+  return one === other || n > 1 && n * 2 >= Math.min(a.size, b.size)
+}
+
 export function agents() {
   const past = history()
   const known = new Set(past.map(r => r.thread))
   const list = briefs()
   for (const b of list) known.add(readJson(runFile(b.id), null)?.thread)
   const rows = writtenDown(), loose = claudeRuns(new Set(rows.map(a => a.run).filter(Boolean)))
-  // A run whose id nobody wrote down is the one that began as its row was written.
-  for (const a of rows) if (a.agent === 'claude' && a.status === 'running' && !a.run && !a.pid && a.started) {
-    const near = loose.filter(r => Math.abs(r.started - a.started) < 5 * 60e3)
-      .sort((x, y) => (y.name === a.name) - (x.name === a.name) || Math.abs(x.started - a.started) - Math.abs(y.started - a.started))[0]
-    if (near) a.run = loose.splice(loose.indexOf(near), 1)[0].run
-  }
+  // A run whose id nobody wrote down is the one that began as its row was written and has its name. With two that
+  // fit, or a run that fits two rows, nobody knows, and then it stays open.
+  const bare = rows.filter(a => a.agent === 'claude' && a.status === 'running' && !a.run && !a.pid && a.started)
+  const fits = (a, r) => Math.abs(r.started - a.started) < 5 * 60e3 && alike(a.name, r.name)
+  const pairs = bare.map(a => [a, loose.filter(r => fits(a, r))]).filter(([, near]) => near.length === 1 && bare.filter(b => fits(b, near[0])).length === 1)
+  for (const [a, [r]] of pairs) { a.run = r.run; loose.splice(loose.indexOf(r), 1) }
   const written = rows.map(withFacts)
   for (const a of written) known.add(a.thread)
+  // Open for longer than one piece of work takes: the lead looks into it.
+  const longest = config().agents.longest * 60e3, now = Date.now()
+  const timed = a => longest && a.status === 'running' && a.started && now - a.started > longest ? {...a, late: {open: a.started}} : a
   return {
-    now: Date.now(), queue: {on: queue().on, limit: limit()}, usage: usage(past),
+    now, queue: {on: queue().on, limit: limit()}, usage: usage(past),
     makers: Object.fromEntries(Object.keys(makers).map(id => [id, {label: makers[id], model: runner(id).model, effort: runner(id).effort}])),
-    agents: [...list.map(b => fromBrief(b, past)), ...written, ...loose, ...codexSessions(root, known)],
+    agents: mine.marked([...list.map(b => fromBrief(b, past)), ...written, ...loose, ...codexSessions(root, known)].map(timed)),
   }
 }
 

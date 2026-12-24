@@ -1,6 +1,9 @@
 // The text of a document without its Markdown marks, for headings and for what a search found.
 export const plain = text => text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*`]|<!--.*?-->/g, '').replace(/^\s*(?:#+|>|[-+]|\d+\.)\s+/, '').replace(/\s*\|\s*/g, '  ').trim()
 
+// A text without the lines about it that a tool wrote between two --- at its top.
+export const bodyOf = source => source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, '')
+
 // The address of a heading, as links in the documents write it: economy.md#the-pace.
 export const slug = heading => plain(heading).toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-')
 

@@ -21,7 +21,7 @@ const defaults = {
   unit: 'meter', mockupsWait: true,
   statusFromWork: false, // true: a goal and a milestone stand where the work inside them stands, so nobody sets that by hand
   agents: {
-    limit: 3,
+    limit: 3, longest: 90, // minutes an agent may stay open before it stands under "to look at"; 0 never says so
     chatgpt: {command: 'codex', model: '', effort: 'high', access: 'workspace-write'},
     claude: {command: 'claude', model: 'opus', effort: 'high', access: 'acceptEdits', allow: ['Bash(node tools/hub.mjs *)', 'Bash(node tools/blender.mjs *)']},
   },

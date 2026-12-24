@@ -82,6 +82,7 @@ function WorkingNow({news, team, lead}) {
     <div className="space-y-2.5 border-b py-3.5">
       {news.map(n => <p key={n.words}>{n.title && <strong className="font-medium">{n.title}. </strong>}<span className="text-muted-foreground">{n.words}</span></p>)}
       {work && <p>{work.working ? <><Figure>{work.working}</Figure> {work.working === 1 ? 'agent' : 'agents'} working</> : 'No agent is working right now.'}</p>}
+      {work?.late > 0 && <p className="text-muted-foreground">{work.late === 1 ? 'One of them is' : work.late + ' of them are'} open too long. {lead} looks into it.</p>}
     </div>
     {stuck.length > 0 && <Rows>
       {stuck.slice(0, most).map(a => <Row key={a.id} href="/agents" title={a.name} detail={<span className="inline-flex items-center gap-x-1.5"><StatusMark value={a.state} list={stuckLooks} className="text-foreground"/>{a.time}</span>}/>)}

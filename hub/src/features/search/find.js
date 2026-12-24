@@ -22,11 +22,14 @@ export const best = (find, list, title, text, lift = () => 0) => list
   .map(hit => ({...hit, points: hit.points + lift(hit.item)}))
   .toSorted((a, b) => b.points - a.points)
 
+// A text without the marks of Markdown.
+export const bare = text => text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>|]+/g, '').replace(/\s+/g, ' ').trim()
+
 // The words around the first one that was found, when the title does not show why a line is here.
 export function around(find, title, text = '') {
   const name = plain(title), word = find.find(w => !name.includes(w))
   if (!word) return ''
-  const clean = text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>|]+/g, '').replace(/\s+/g, ' ').trim(), at = plain(clean).indexOf(word)
+  const clean = bare(text), at = plain(clean).indexOf(word)
   if (at < 0) return ''
   const from = at < 30 ? 0 : clean.indexOf(' ', at - 30) + 1
   const to = clean.length > from + 110 ? clean.lastIndexOf(' ', from + 110) : clean.length

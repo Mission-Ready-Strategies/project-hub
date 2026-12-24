@@ -51,7 +51,7 @@ export {short}
 export const words = {
   '': 'home start today status', agents: 'who is working running queue briefs claude chatgpt', goals: 'plan milestones progress', milestones: 'plan goals progress steps',
   tracker: 'tasks work items to do list bugs ideas', builds: 'blender line queue', 'planned-builds': 'next version release publish update message discord post', assets: 'models approve pictures', playground: 'screens interface try', mockups: 'designs drawings screens',
-  'store-art': 'icon thumbnails pictures ads', sounds: 'music songs audio', eyes: 'screenshots what agents see', notes: 'comments marks', rules: 'how we work', documents: 'files plans research design', ...ownWords,
+  'store-art': 'icon thumbnails pictures ads', sounds: 'music songs audio', eyes: 'screenshots what agents see', notes: 'comments marks', rules: 'how we work', documents: 'files plans research design reports checks readme rules', ...ownWords,
 }
 
 // Old addresses still open: from bookmarks, documents and messages.

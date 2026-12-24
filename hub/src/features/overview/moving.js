@@ -2,8 +2,8 @@ import {sort} from '@/features/agents/agent-sort'
 
 // What the agents do, sorted as the Agents page sorts them: how many work, and by name the ones that got stuck.
 export function workOf(agents, now, lead) {
-  const {working, stuck} = sort(agents, now, lead)
-  return {working: working.length, stuck: stuck.map(({agent, state, time}) => ({id: agent.id, name: agent.name, state, time}))}
+  const {working, late, stuck} = sort(agents, now, lead)
+  return {working: working.length + late.length, late: late.length, stuck: stuck.map(({agent, state, time}) => ({id: agent.id, name: agent.name, state, time}))}
 }
 
 // The line the lead keeps about the project: "Hub: Second round: the last checks run. Search: being tested".

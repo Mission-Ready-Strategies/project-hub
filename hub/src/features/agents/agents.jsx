@@ -56,8 +56,8 @@ export function Agents() {
   return <>
     <TopBar crumbs={[['Work'], ['Agents']]}/>
     <PageState data={data} error={data ? '' : error} label="the agents">{data && (() => {
-      const {queue, makers, now, usage} = data, {working, waiting, stuck, ended} = sort(data.agents, now, lead)
-      const groups = grouped(working), few = working.length <= FEW, from = visit || now - 3 * 36e5
+      const {queue, makers, now, usage} = data, {working, late, waiting, stuck, ended} = sort(data.agents, now, lead)
+      const at = working.length + late.length, groups = grouped(working), few = working.length <= FEW, from = visit || now - 3 * 36e5
       const fresh = ended.filter(r => r.agent.ended > from), before = ended.filter(r => !(r.agent.ended > from))
       const briefs = waiting.filter(r => r.agent.source === 'brief'), stands = !queue.on && briefs.some(r => r.agent.status === 'queued'), held = briefs.filter(r => r.agent.status === 'held').length
       const row = r => { const key = r.agent.source + r.agent.id; return <AgentRow key={key} {...r} {...{now, act}} edit={setBrief} queueOn={queue.on} open={!!opened[key]} setOpen={on => setOpened(old => ({...old, [key]: on}))}/> }
@@ -66,12 +66,16 @@ export function Agents() {
         <PageHeader title="Agents"><Button onClick={() => setBrief({})}><Plus/>Start an agent</Button></PageHeader>
         <Trouble error={error} className="mb-6"/>
         <div className="mb-8 max-w-prose space-y-1.5 text-sm tabular-nums">
-          <Answer className="mb-0">{working.length ? plural(working.length, 'agent') + (working.length === 1 ? ' is' : ' are') + ' working' : 'No agent is working'}</Answer>
+          <Answer className="mb-0">{at ? plural(at, 'agent') + (at === 1 ? ' is' : ' are') + ' working' : 'No agent is working'}</Answer>
           {stands || held > 0 ? <p className="flex items-start gap-2 font-medium"><Hand aria-hidden className="mt-0.5 size-4 max-sm:mt-1 shrink-0 text-warning"/>{stands ? 'New agents wait until you press Resume.' : plural(held, 'agent') + (held === 1 ? ' waits' : ' wait') + ' for you to start ' + (held === 1 ? 'it' : 'them') + '.'}</p> : <p className="text-muted-foreground">Nothing here needs you.</p>}
           <UsageLine {...{usage, makers, now}}/>
         </div>
         <div className="grid gap-x-12 gap-y-10 @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="space-y-10 empty:hidden">
+            {late.length > 0 && <section>
+              <SectionHeader title={`For ${lead} to look at`} count={late.length}/>
+              <List rows={late} first={8} row={row}/>
+            </section>}
             {stuck.length > 0 && <section>
               <SectionHeader title="Stuck" count={stuck.length}/>
               <List rows={stuck} first={8} row={row}/>
